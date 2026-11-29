@@ -3,6 +3,12 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.9.4（2026-11-29）
+
+- **duo-review 1.3.3 → 1.3.4**：`references/lessons.md` 回灌 2 条——「前端与视觉验证」节：prepend/插入类改动的「锚定不跳」断言须按元素身份测（滚动到位后同步测原首条基线，加载后按 id/索引定位同一元素；重新 querySelector 首条会取到 prepend 后的新元素；「操作后仍保留」类断言须在认领/打开等复位动作之后重新翻页再做）；「审查与判读」节：「贴近底部才自动滚动」类判定要审测量时机与施加时机是否同点（请求时测、响应时施加 = 竞态窗口；条件须在响应回调内、DOM 更新前重测；验收用 `page.route` 扣住响应构造确定性竞态断言）。
+- **duo-dispatch 1.3.2 → 1.3.3**：`references/lessons.md` 回灌 1 条——「简报内容与契约」节：交互契约里「条件触发」类规则须写明判定时机（异步后的 UI 副作用在响应回调内、DOM 更新前判定），验收节配套竞态断言而非只写静态等待。
+- 来源：seat-workbench-v2 工单08（PC 会话历史分页：`before_id` 游标 + 轮询按 id 合并）验收——视觉探针 r1 两处假 FAIL 定性为探针设计错位；Spec 轴发现轮询贴近底部判定时序竞态，验收代修 `a69c5066`（后端 develop）。本版仅回灌经验，无流程变更；两份 SKILL.md 除 version 行外未改。
+
 ## 1.9.3（2026-11-29）
 
 - **duo-review 1.3.2 → 1.3.3**：`references/lessons.md` 回灌 3 条——「审查与判读」节：票面根因假设须可证伪（按假设修复后仍 XX 且零异常日志即排除异常路径，别在 try/catch 上再叠 try/catch；临时 `[diag]` 时间线回显中间量后还原；责任在编排方如实写进 Comments）；「后端框架与数据库」节：TP5.0 `model()` 是进程级单例，长驻 worker 内第二次 `save()` 退化成 UPDATE 首行（`Loader.php:443` / `Model.php:1189–1206`，php-fpm 无感、BusinessWorker 必现）——常驻进程内写入一律 `Model::create()` / `new` 实例，回归断言让同一 worker 触发 ≥2 次；「环境与工具」节：优雅重载后「worker 首次 OK、再次 XX」是进程级状态残留的典型指纹，SIGUSR1 不断外部 WS 可作最小重启面。

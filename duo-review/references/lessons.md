@@ -18,6 +18,7 @@
 - **shell 脚本票的 Standards 轴必测三种边界：目录作参数、空文件、无尾换行文件**（duo-token-opt 工单02 实例）/ 实施方自检只跑简报测试矩阵（全过 / 有 FAIL / 无汇总行），`-r` 放行目录后 `read` 失败、`set -u` 崩溃 rc=1 且中断多文件；空文件经 `$(...)` + here-string 多出一行空输出 / 验收 shell 脚本时在矩阵外加跑这三种边界，表达式级修复按「验收代修三要件」处置。
 - **历史/列表类查询「正序 + limit」截掉的是最新数据**（seat-workbench-v2 热修实例，2026-11-29）/ 商家端会话历史 `order('createtime asc')->limit(500)` 在会话累计 728 行后只返回最早 500 条——新发消息永远不在返回集，前端以重拉 history 作发送回显，表现为「发不出去 / 无回显」（消息实际已入库并已推送）；存量代码潜伏到数据量越线才暴露，演练只断言「最新消息可见」且会话行数 <500 时全绿 / 审查对「按时间正序取 N 条」逐处过目：取最新窗口一律 `desc + limit` 后反转（或游标分页）；回归断言要在 >N 行的会话上取证（行数不足则造数）；排障口诀——「发出去了但界面没有」先对比「库内最新行」与「接口返回末行」。
 - **票面根因假设须可证伪：按假设修复后仍 XX 且零异常日志，即排除异常路径，别在 try/catch 上再叠 try/catch**（test-suite-triage 工单09 实例，2026-11-29）/ 票面把 CHAT `P1 断连回池入库` 间歇 XX 归因为「GatewayClient 瞬时异常拖垮入库」，实施方忠实落地 try/catch + 日志提级（Spec 轴 0 缺失），挂载后 P1 仍 2/3 且 XX 轮**零** error 日志、零 `[diag]` 异常回显；真实根因是进程级单例退化（见「后端框架与数据库」同日条目）/ 验收遇「按假设修复后仍失败」先判假设是否被证伪：新增 error 日志一条没有 = 异常路径未发生；用临时 `[diag]` 时间线在关键节点回显中间量（事务提交 / save 返回值与主键 / 探测结果），跑完 `git checkout -- <path>` 还原；责任在编排方，Comments 如实写明「开票假设被实跑证伪」，实施方不计 reject。
+- **「贴近底部才自动滚动」类判定要审测量时机与施加时机是否同点**（seat-workbench-v2 工单08 实例，2026-11-29）/ 实施在轮询请求时测 `nearBottom`、响应时才 `scrollBottom()`，请求往返期间用户上滚会被该次响应拉回底部（spec 只写「贴近底部」，E-3 意图被时序窗口击穿）；「先上滚再等轮询」的静态视觉断言覆盖不到 / 审查对「条件测量 → 异步 → 施加副作用」链逐处过目：条件须在施加前一刻重测（响应回调内、DOM 更新前——既反映用户此刻位置，又不会被新消息撑高列表误判）；验收用 `page.route` 扣住响应 → 上滚 → 放行构造确定性竞态断言（`scrollTop` 不变）；2 行级改动按验收代修处理并在 Comments 记录责任归属（spec 粒度所限，实施方不计 reject）。
 
 
 ## 演练脚本与断言
@@ -107,6 +108,8 @@
 - **定位「哪条规则改了我的样式」用 CDP 取节点命中规则，不靠遍历 `document.styleSheets`**（同上实例） / 在页面里枚举 `document.styleSheets` 找不到 `.alert` 的来源，一度无法定性是哪张表在作怪 / FastAdmin 商家后台的 bootstrap.css 经 RequireJS 按需注入，初始枚举拿不到这张表 / Playwright 下 `page.context().newCDPSession(page)` 后 `CSS.enable` + `CSS.getMatchedStylesForNode`，直接拿到节点命中的全部规则（含来源表与行号）。
 - **自定义封装组件的 data-testid 会经 $attrs fallthrough 双落点**（performance-appraisal form-align 工单02 验收实例）/ FaTextarea 等透传型封装组件（未声明 props 经 `v-bind="$attrs"` 下传）把 `data-testid` 同时落在包裹 DIV 与内部原生控件上——`querySelector` 取文档序第一个命中（DIV），Playwright strict 模式对多命中直接超时报二义，报错 aka 列表里其实已给出真身快照 / 断言选择器限定标签：`textarea[data-testid=...]` / `input[data-testid=...]`；遇「waiting for locator 超时但报错 aka 显示元素就在 DOM」先怀疑 testid 双落点，报错快照本身就是可用证据。
 - **前端子仓实施票的视觉验证走「实施 worktree 自建 dev server」通路**（同上实例）/ 常驻 demo/dev worktree 正跑别的分支（如 deploy 线），切它的分支污染现场；worktree 缺 node_modules 曾被视为拦路虎 / 实施工单 worktree 内 `pnpm install --prefer-offline`（pnpm workspace 有全局 store 缓存时约 12s）+ `pnpm exec vite --port <空闲端口>` 即可自起 dev，验证完 TaskStop 后 **pgrep 补杀 `vite --port` 孤儿**（TaskStop 只杀 pnpm 不杀 vite 子进程）；build 同一 worktree 代跑（install 就位后 36s 量级）——不依赖、不动用常驻现场。
+- **prepend/插入类改动的「锚定不跳」断言须按元素身份测：滚动到位后同步测原首条基线，加载后按 id/索引定位同一元素**（seat-workbench-v2 工单08 实例，2026-11-29）/ 探针在贴底位置记下 anchorTop 才 scrollTop=0，加载后又重新 `querySelector` 首条——取到 prepend 后的新首条，diff=4163 假 FAIL；「发送后更早页保留」又在点击「接待」后直接发送，`claim()→openChat` 复位分页状态（06/07 既有行为）使断言前提不成立——两处都是探针设计错位而非产品缺陷 / 探针写法：同一 evaluate 内置 `scrollTop=0` 后立即 `getBoundingClientRect()`（强制布局）取原首条基线；加载后以 `els[新增条数]` 或按 id 定位同一元素比较（列表升序、DOM 序一致、`:key` 复用节点）；「操作后仍保留」类断言必须在会改变状态的动作（认领 / 打开 / 切换）之后重新翻页再做；r1 出 FAIL 先判探针再判产品，定性写进 Comments。
+
 
 ## Git、worktree 与合入
 
