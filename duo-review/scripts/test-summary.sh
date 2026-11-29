@@ -8,7 +8,7 @@ fi
 
 rc=0
 for file in "$@"; do
-  if [ ! -r "$file" ]; then
+  if [ ! -f "$file" ] || [ ! -r "$file" ]; then
     echo "cannot read: $file" >&2
     rc=2
     continue
@@ -33,9 +33,11 @@ for file in "$@"; do
     esac
   else
     tail_output="$(tail -n 3 -- "$file")"
-    while IFS= read -r line || [ -n "$line" ]; do
-      printf 'tail: %s\n' "$line"
-    done <<<"$tail_output"
+    if [ -n "$tail_output" ]; then
+      while IFS= read -r line || [ -n "$line" ]; do
+        printf 'tail: %s\n' "$line"
+      done <<<"$tail_output"
+    fi
   fi
 
   failure_count=0
