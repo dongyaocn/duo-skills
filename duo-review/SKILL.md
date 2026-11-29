@@ -2,7 +2,7 @@
 name: duo-review
 description: 接收工单号并对已派工分支做四步验收，accept 则合并置 done；reject 则写回分级反馈并携反馈自动重派，Rejects 满 2 升级人工
 metadata:
-  version: "1.1.7"
+  version: "1.1.8"
 ---
 
 # 验收 Codex 交付（duo-review）
@@ -295,3 +295,14 @@ push 失败（网络/权限）不阻塞验收结论，报告失败并保留改�
 - **改共享库类前先列全部调用点，据此定最小重启面**（同上实例）/ `WanlChat::bind()` 既可能被 API 侧（php-fpm）也可能被常驻进程（chat-server）调用，若默认「改了聊天库就重启 chat 容器」会断开外部连接持有者；`grep -rn -- '->bind('` 列出调用点全在 api / index / admin 控制器、服务端进程侧零调用，验证只需 `docker restart php-app` + 清 `runtime/temp` / 涉及被多进程加载的库类，简报与验收命令块都先写「调用点清单 → 受影响进程 → 最小重启面」；能不碰常驻进程就不碰，必须重启时走用户确认时机。
 - **自定义封装组件的 data-testid 会经 $attrs fallthrough 双落点**（performance-appraisal form-align 工单02 验收实例）/ FaTextarea 等透传型封装组件（未声明 props 经 `v-bind="$attrs"` 下传）把 `data-testid` 同时落在包裹 DIV 与内部原生控件上——`querySelector` 取文档序第一个命中（DIV），Playwright strict 模式对多命中直接超时报二义，报错 aka 列表里其实已给出真身快照 / 断言选择器限定标签：`textarea[data-testid=...]` / `input[data-testid=...]`；遇「waiting for locator 超时但报错 aka 显示元素就在 DOM」先怀疑 testid 双落点，报错快照本身就是可用证据。
 - **前端子仓实施票的视觉验证走「实施 worktree 自建 dev server」通路**（同上实例）/ 常驻 demo/dev worktree 正跑别的分支（如 deploy 线），切它的分支污染现场；worktree 缺 node_modules 曾被视为拦路虎 / 实施工单 worktree 内 `pnpm install --prefer-offline`（pnpm workspace 有全局 store 缓存时约 12s）+ `pnpm exec vite --port <空闲端口>` 即可自起 dev，验证完 TaskStop 后 **pgrep 补杀 `vite --port` 孤儿**（TaskStop 只杀 pnpm 不杀 vite 子进程）；build 同一 worktree 代跑（install 就位后 36s 量级）——不依赖、不动用常驻现场。
+- **入库型断言用动作前 `MAX(id)` 水位线，不用时间窗计数；取数失败不得回落 0**（test-suite-triage 工单07 实例）/ 「窗口内行数 > 1」在上一动作的行落在同一窗口时必假阳（基线 OK 实为窗口重叠，改判据后转真阳性）；简报原写法取数失败回落 0，`id > 0` 会把历史行全算成新增（验收代修）/ 断言改「动作前取目标表 `MAX(id)`，动作后 `id > 水位线` 且满足状态条件的行数 ≥ 1」；水位线取数失败返回 `NaN` 判无新增。
+- **服务端 catch 日志须用配置允许的级别**（test-suite-triage 09 取证实例）/ `Log::record(..., 'info')` 被 `log.level = ['debug','error','sql']` 过滤——catch 块等于静默吞异常，worker 内故障零痕迹（容器内 ptrace/strace 不可用时无法事后取证）/ catch 日志一律 `'error'` 级并带 `get_class($e)` + `file:line` + 业务键；审查时对「catch + 低级别日志」逐处过目。
+- **Workerman 3.5.22 独立脚本用 `Timer` 须显式 `\Workerman\Lib\Timer::init()`**（工单06 变异检查实例）/ CLI 探针里 `Timer::add` 回调永不触发且无报错（独立脚本未加载 worker 事件循环初始化）/ 容器内复刻 worker 定时逻辑的探针先 `Timer::init()`，或改用 `pcntl_alarm`/SIGALRM 回调。
+- **手册类交付的验证命令须在「成功态」下实测可达**（test-suite-triage 工单04 r1 实例）/ 手册写 `docker top … | grep wanlshop-order` 预期命中，成功态下 WorkerMan 已把进程标题改写成 `WorkerMan: worker process`，照抄必 0 命中；`docker exec php-app command -v ffmpeg` 直接传 shell 内建报 OCI executable not found / 验收按手册命令块原样代跑一遍，以成功态实测输出为准；内建命令须经 `sh -c`。
+- **README/文档相对链接以文件自身目录为基准核对**（工单04 r2 Standards 实例）/ `tests/README.md` 内写 `(tests/ENV-RECOVERY.md)`，渲染解析成 `tests/tests/…` 断链而 markdown 源看不出 / 文档类交付的每个相对链接用 `ls <文档目录>/<链接目标>` 实测一遍。
+- **合并与 worktree 清理分两步，ff 失败先核 main**（并行票合入实例）/ 合入前清理 worktree 会在 ff 失败时丢掉可复跑现场；`git merge --ff-only` 报非快进时先 `git merge-base` 对比 main 是否被前票推走 / 顺序固定：受控 rebase（实施 worktree 内）→ 复跑关键断言 → ff → 再清 worktree；main 领先时禁用 `worktree remove`。
+- **简报参考数字的口径范围须与验收命令一致**（duo-token-opt 工单03 r2 实例）/ 简报写「子代理可关联 34（±10%）」，来源是全语料 B 报表（含 4 个不在冻结切片内的会话共 8 个子代理），而验收命令 `--sessions <13 个>` 只覆盖 26 个——实施正确却被参考数字判偏 / 写进简报的每个参考数字旁标注取数命令与范围（会话集/时间窗/口径），验收代跑用同一命令复核；范围不符时先修简报再派。
+- **Spec 轴公式/口径类争议用「变体对照」量化裁定**（duo-token-opt 工单03 r2 实例）/ Spec 子代理指「单票分子多算回执/通知/轮询，恐超 +5%」，实跑却在容差内——无法凭读数判定是噪声还是口径 / 把争议项改成 spec 口径的 /tmp 副本（一行 sed，不动 worktree）跑同一冻结切片：与参考逐位一致即坐实偏差 100% 来自此项（本例 +3.1% → 0.0%），再决定代修 / 公式类争议一律跑变体，用「哪一项解释了偏差」代替「在不在容差内」。
+- **验收代修三要件**（duo-token-opt 工单03 r2 / test-suite-triage 工单04 r2 实例）/ 代修不是「顺手改」：须同时满足 ① 正确形态无歧义（spec 原文 + 参考实现双证）② 改动为表达式级 ③ 代修后可逐位验证（输出与参考对齐或读数不变）/ 三要件缺一走 reject；满足则代修入实施分支 + Comments 如实记录代修前后读数——两张一行修复打回会让 Rejects 推到 2 升级人工，不成比例。
+- **codex 日志 `tokens used` 粗 grep 会把被写入的脚本源码里的同名字串算进去**（duo-token-opt 工单03 r2 实例）/ `grep -c 'tokens used'` 得 54 块、以为「取首非末」可观测；按被审脚本的真实正则 `^\s*tokens used\s*$`（去 ANSI）每份恰 1 处，零观测差 / 审查子代理报「多块可观测」时先用被审脚本自己的正则复核，再决定代修还是留档。
+- **并行会话同仓迭代 main：accept 前 fetch 并核对 main 改动面与本票文件集合**（duo-token-opt 工单03 r2 实例）/ 验收期间 main 被另一会话推进 2 个提交（duo-setup 回灌），直接 ff 必失败 / `git diff --stat <旧 merge-base>..main` 确认与本票无交集后再在实施 worktree 内 `rebase main`，复跑关键断言，核对 `merge-base == main` 后 ff；不干预他会话的提交/推送。

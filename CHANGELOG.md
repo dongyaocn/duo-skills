@@ -3,6 +3,13 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.7.0（2026-11-29）
+- **duo-setup 升 1.1.0**：新增 `scripts/ctx-reminder.sh` 上下文水位提醒 hook 脚本与 SKILL.md 说明（duo-token-opt 工单06）；阈值解析改 `isdecimal` 并按文件大小决定是否丢弃 tail 首行（验收代修）。注册方式见 SKILL.md，注册动作须用户授权。
+- **duo-status 升 1.1.0**：新增 `usage` 用量报表子命令（`scripts/usage-report.py`，duo-token-opt 工单03）——按 B 切段法复算阶段成本、单票成本、上下文与护栏四组指标；`--compare a.json b.json` 前后对照并判定「单票成本中位降幅 ≥35%」「护栏是否恶化」。只读、仅输出聚合数字、不回显 transcript 原文；在冻结切片上单票成本四项与取证数字逐位一致。
+- **duo-review 升 1.1.8**：活文档回灌 11 条（test-suite-triage 工单04/06/07/09 + duo-token-opt 工单03 验收实例）——入库型断言用 `MAX(id)` 水位线且取数失败不回落 0、服务端 catch 日志级别、Workerman 独立脚本 `Timer::init()`、手册命令成功态实测、文档相对链接基准、合并与 worktree 清理分两步、简报参考数字口径范围、**Spec 公式争议用变体对照量化**、**验收代修三要件**、codex 日志 `tokens used` 粗 grep 误计、并行会话同仓迭代 main。
+- **duo-dispatch 升 1.1.5**：活文档回灌 11 条（同上实例）——fixture 基线脚本实算、自测覆盖每项验收数字并提供触发关键路径的样本、口径写伪码、路径/行形态以样本实测为准、代跑读数给可原样执行命令、期望数字与断言高数自洽并预写翻红处置、表格列取自登记数组、工单范围守恒检查、**相近名目各列枚举项并标「不得复用」**、**「公式冻结」须列排除项**、简报命令与夹具布局实测一致。
+- 来源：duo-token-opt 工单 03（usage 报表脚本）验收 round 2 accept、工单 06（ctx-reminder hook）accept；test-suite-triage 工单 04/07 验收与 09 取证。新增能力节 → minor。
+
 ## 1.6.7（2026-11-29）
 - **duo-review 升 1.1.7**：活文档回灌 2 条（performance-appraisal form-align 工单02 验收实例）——封装组件 data-testid 经 $attrs fallthrough 双落点（包裹 DIV + 内部原生控件），Playwright strict 二义超时，断言选择器须限定标签名 / 前端子仓实施票视觉验证走「实施 worktree 自建 dev server」通路（pnpm install --prefer-offline 约 12s 即可自起，收尾 pgrep 补杀 vite 孤儿，不动常驻 demo 现场）。
 - 来源：form-align 工单02（前端 maxlength 批量补齐 25 文件 69 处）验收 round 1 accept 的视觉取证两坑；本版仅回灌经验，无流程变更。
