@@ -2,7 +2,7 @@
 name: duo-setup
 description: 把 duo 套件装载进当前项目：codex 预检、AGENTS.md 生成/校验、最小工单规范落盘、套件安装到用户级。
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # 装载 duo 套件（duo-setup）
@@ -132,6 +132,26 @@ AGENTS.md：<新建/校验通过/补节；三节齐全>
 安装：<已同步/待 Claude 执行/失败；目标路径>
 onboarding：<新建 .duo-context.md / 已存在跳过 / 骨架+TODO；数据源命中数>
 ```
+
+## 7. 上下文水位提醒 hook（可选，注册需用户授权）
+
+脚本：`duo-setup/scripts/ctx-reminder.sh`（安装副本 `~/.claude/skills/duo-setup/scripts/ctx-reminder.sh`）。每次用户提交输入时读 transcript 末尾最近一次主调用的上下文规模，≥ 阈值即输出一行提醒（stdout 注入模型上下文）；阈值由环境变量 `DUO_CTX_THRESHOLD` 控制（tokens，默认 350000 = 35 万档；试跑 ≥5 票且护栏不恶化后可设 250000）。
+
+注册片段（写入 `~/.claude/settings.json` 的 `hooks` 键；**注册属改配置，须用户明确授权后再做**，试运行可先写项目 `.claude/settings.local.json`）：
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "$HOME/.claude/skills/duo-setup/scripts/ctx-reminder.sh" } ] }
+    ]
+  }
+}
+```
+
+卸载：删除该 `UserPromptSubmit` 条目（若 `hooks` 下只剩它则整键删除）。脚本永远 exit 0、不写文件，失败形态只是「不提醒」。
+
+已知限制：只能提醒，不能替人压缩或换会话；读到的是最近一次主调用的上下文，比提交本条输入时的真实值略小；阈值只在提交输入时检查一次，长工具链中途不会触发。
 
 ## 故障与边界
 
