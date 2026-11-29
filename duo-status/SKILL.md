@@ -51,7 +51,7 @@ metadata:
 
 ## usage 用量报表（可选子命令）
 
-`/duo-status usage [--since <ISO 时间>] [--until <ISO 时间>] [--sessions <id前缀,...>]`：运行 `scripts/usage-report.py`，输出阶段成本、单票成本、上下文与护栏四组指标；前后对照用 `--compare <a.json> <b.json>`。脚本只读 transcript 与工单区，只输出聚合数字；`--json <路径>` 落盘须由用户显式给出路径。指标口径见脚本头注释。
+`/duo-status usage [--since <ISO 时间>] [--until <ISO 时间>] [--sessions <id前缀,...>]`：运行 `scripts/usage-report.py`，输出阶段成本、单票成本、上下文与护栏四组指标；前后对照用 `--compare <a.json> <b.json>`。脚本只读 transcript 与工单区，只输出聚合数字；`--json <路径>` 落盘须由用户显式给出路径。指标口径见脚本头注释；子代理折算率固定 250 tokens/KB（未按主线拟合），codex 返工占比不按时间窗过滤。
 
 ## 边界
 

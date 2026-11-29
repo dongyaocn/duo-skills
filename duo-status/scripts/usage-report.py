@@ -8,8 +8,8 @@ Usage:
 
 Data model and metric contract:
 * Main-line transcripts are ``<root>/<slug>/<session>.jsonl``.  Side agent files are
-  direct ``agent-*.jsonl`` files below ``<root>/<slug>/<session>/`` or below that
-  session's ``subagents/`` directory; they never define main-line segment boundaries.
+  ``<root>/<slug>/<session>/subagents/agent-<agentId>.jsonl``; they never define
+  main-line segment boundaries.
 * A boundary is a free human input or a ``/duo-*`` slash command.  Meta reminders,
   task notifications, interrupts, cross-session messages, local command output, and
   tool results are not boundaries.  Segment zero starts at the beginning of a file.
@@ -17,9 +17,10 @@ Data model and metric contract:
   a very short continuation phrase (or another duo slash command) after a duo stage is
   labeled ``续:<previous stage>``; every other non-empty human input is out of stage.
 * API calls are assistant rows with ``message.usage``, grouped and deduplicated by
-  ``message.id`` (max streamed value per component).  For one call, prompt context is
-  ``input_tokens + cache_read_input_tokens + cache_creation_input_tokens``.  Segment
-  cost is that context plus ``output_tokens`` over all calls in the segment.
+  ``message.id`` (max streamed value separately for every usage component).  For one
+  call, prompt context is the sum of ``input_tokens``, ``cache_read_input_tokens``,
+  and ``cache_creation_input_tokens``.  Segment cost is that context plus
+  ``output_tokens`` over all calls in the segment.
 * Segment inherited context is the first call's prompt context.  Increment is each
   later prompt context minus inherited context, plus output.  Active minutes sum gaps
   under 30 minutes; wall minutes are first-to-last call gaps.
@@ -33,12 +34,15 @@ Data model and metric contract:
   epoch, and receipt/notification/prompt bytes carried by those calls.  Only aggregate
   ratios are emitted.
 * Guardrails scan the given scratch tree for dated REJECT headings, codex logs (last
-  ``tokens used`` value; ``-r<N>`` means rework), and subjects in the current git log.
+  ``tokens used`` value; any ``NN-codex*.log`` other than ``NN-codex.log`` means
+  rework, without applying the report time window), and subjects in the current git log.
 * Input without a timezone is Asia/Shanghai.  Time windows are [since, until).  Output
   is aggregate-only: no transcript prose, command text, tool result text, credentials,
   or paths other than the slug/session names needed to identify the selected range.
 * Errors report a line number and field name only.  Bad JSON rows are skipped and
   counted.  The script is read-only except for an explicitly supplied ``--json`` file.
+* ``--until`` early stopping assumes that transcript rows are appended in timestamp
+  order.
 
 Note: a project slug normally starts with ``-``.  On the command line, pass it as
 ``--project=-example-slug``; the equal-sign form avoids argparse treating it as an
@@ -85,7 +89,8 @@ COMMAND_RE = re.compile(r"<command-name>([^<]{0,120})</command-name>")
 TICKET_RE = re.compile(r"(?:issues|briefs)/(\d{2})-[^/\"\\]*\.md")
 REJECT_RE = re.compile(r"— REJECT（Rejects:")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-CODEX_NAME_RE = re.compile(r"^(\d{2})-codex(?:-(r\d+))?\.log$")
+CODEX_NAME_RE = re.compile(r"^(\d{2})-codex.*\.log$")
+CODEX_FIRST_RE = re.compile(r"^\d{2}-codex\.log$")
 TOKENS_USED_RE = re.compile(r"^\s*tokens used\s*$", re.IGNORECASE)
 TOKEN_NUMBER_RE = re.compile(r"^\s*([\d,]+)\s*$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -115,6 +120,8 @@ class Event:
     agent_id: str = ""
     agent_input_bytes: int = 0
     result_bytes: int = 0
+    output_file: str = ""
+    poll_bytes: int = 0
 
 
 @dataclass
@@ -290,6 +297,7 @@ def process_transcript(
     seen_result_hashes: Set[str] = set()
     agent_id = ""
     agent_ids: Set[str] = set()
+    agent_output_files: Dict[str, str] = {}
     last_agent_input_bytes = 0
     agent_input_sizes: Dict[str, int] = {}
     with open(path, "r", encoding="utf-8", errors="replace") as handle:
@@ -316,6 +324,36 @@ def process_transcript(
 
             if row_type == "user" and not row.get("isMeta"):
                 content = (row.get("message") or {}).get("content")
+                tool_use_result = row.get("toolUseResult")
+                if isinstance(tool_use_result, dict):
+                    returned_agent = str(tool_use_result.get("agentId") or "")
+                    if returned_agent:
+                        agent_ids.add(returned_agent)
+                        receipt_id = ""
+                        if isinstance(content, list):
+                            receipt_id = next(
+                                (
+                                    str(block.get("tool_use_id", ""))
+                                    for block in content
+                                    if isinstance(block, dict) and block.get("type") == "tool_result"
+                                ),
+                                "",
+                            )
+                        input_bytes = agent_input_sizes.pop(receipt_id, last_agent_input_bytes)
+                    output_file = str(tool_use_result.get("outputFile") or "")
+                    if output_file:
+                        agent_output_files[returned_agent] = output_file
+                        data.events.append(
+                            Event(
+                                ln=line_number,
+                                ts=ts,
+                                kind="agent_result",
+                                agent_id=returned_agent,
+                                agent_input_bytes=input_bytes,
+                                bytes=utf8_size(json.dumps(tool_use_result, ensure_ascii=False)),
+                                output_file=output_file,
+                            )
+                        )
                 texts = texts_from_content(content)
                 for text in texts:
                     if text.lstrip().startswith("<task-notification>"):
@@ -391,10 +429,17 @@ def process_transcript(
                 message_id = str(message.get("id") or f"noid-l{line_number}")
                 grouped = data.call_map.setdefault(
                     message_id,
-                    {"ln": line_number, "ts": ts, "prompt": 0, "output": 0},
+                    {
+                        "ln": line_number,
+                        "ts": ts,
+                        "input_tokens": 0,
+                        "cache_read_input_tokens": 0,
+                        "cache_creation_input_tokens": 0,
+                        "output": 0,
+                    },
                 )
                 for component in USAGE_COMPONENTS[:3]:
-                    grouped["prompt"] = max(grouped["prompt"], int(usage.get(component) or 0))
+                    grouped[component] = max(grouped[component], int(usage.get(component) or 0))
                 grouped["output"] = max(grouped["output"], int(usage.get("output_tokens") or 0))
 
             for block in message.get("content") or []:
@@ -416,41 +461,32 @@ def process_transcript(
                     )
                     last_agent_input_bytes = event.agent_input_bytes
                     agent_input_sizes[tool_id] = event.agent_input_bytes
+                elif tool in {"Read", "Bash", "Grep", "Glob"} and agent_ids:
+                    poll_blob = json.dumps(tool_input, ensure_ascii=False)
+                    matched_agent = ""
+                    for candidate in agent_ids:
+                        if (
+                            candidate[:16] in poll_blob
+                            or ("/tasks/" + candidate[:10]) in poll_blob
+                            or (agent_output_files.get(candidate, "") and agent_output_files[candidate] in poll_blob)
+                        ):
+                            matched_agent = candidate
+                            break
+                    if matched_agent:
+                        event.agent_id = matched_agent
+                        event.poll_bytes = utf8_size(poll_blob)
                 data.events.append(event)
                 continue
 
-            # Claude Code places Agent receipts (and toolUseResult metadata) on user
-            # tool_result rows.  Keep only identifiers and aggregate byte sizes.
-            if row_type == "user" and isinstance(row.get("toolUseResult"), dict):
-                tool_result = row["toolUseResult"]
-                returned_agent = str(tool_result.get("agentId") or "")
-                if returned_agent:
-                    agent_ids.add(returned_agent)
-                    receipt_id = ""
-                    receipt_content = (row.get("message") or {}).get("content")
-                    if isinstance(receipt_content, list):
-                        receipt_id = next(
-                            (
-                                str(block.get("tool_use_id", ""))
-                                for block in receipt_content
-                                if isinstance(block, dict) and block.get("type") == "tool_result"
-                            ),
-                            "",
-                        )
-                    input_bytes = agent_input_sizes.pop(receipt_id, last_agent_input_bytes)
-                    data.events.append(
-                        Event(
-                            ln=line_number,
-                            ts=ts,
-                            kind="agent_result",
-                            agent_id=returned_agent,
-                            agent_input_bytes=input_bytes,
-                            bytes=utf8_size(json.dumps(tool_result, ensure_ascii=False)),
-                        )
-                    )
-
     data.calls = [
-        Call(ln=item["ln"], ts=item["ts"], prompt=item["prompt"], output=item["output"])
+        Call(
+            ln=item["ln"],
+            ts=item["ts"],
+            prompt=item["input_tokens"]
+            + item["cache_read_input_tokens"]
+            + item["cache_creation_input_tokens"],
+            output=item["output"],
+        )
         for item in data.call_map.values()
     ]
     data.calls.sort(key=lambda call: call.ln)
@@ -484,7 +520,12 @@ def segment_stage(
     previous = labels_so_far[-1] if labels_so_far else None
     previous_base = previous[0][2:] if previous and previous[0].startswith("续:") else (previous[0] if previous else "")
     previous_key = previous_base.split("(", 1)[0].split(":", 1)[-1]
-    if previous and previous_key in BASE_KEYS and is_short_continuation(boundary):
+    if (
+        previous
+        and not previous[0].startswith("其它技能:")
+        and previous_key in BASE_KEYS
+        and is_short_continuation(boundary)
+    ):
         return "续:" + previous_base, True
     return "自由输入(阶段外)", False
 
@@ -651,13 +692,7 @@ def load_side_agents(
     result: Dict[Tuple[str, str], List[SessionData]] = defaultdict(list)
     for main in main_sessions:
         session_dir = os.path.join(os.path.dirname(main.path), main.sid)
-        patterns = [
-            os.path.join(session_dir, "agent-*.jsonl"),
-            os.path.join(session_dir, "subagents", "agent-*.jsonl"),
-        ]
-        paths: List[str] = []
-        for pattern in patterns:
-            paths.extend(glob.glob(pattern))
+        paths = glob.glob(os.path.join(session_dir, "subagents", "agent-*.jsonl"))
         for path in sorted(set(paths)):
             sid = os.path.basename(path)[:-6]
             data = process_transcript(path, main.slug, sid, until, side_agent=True)
@@ -666,6 +701,33 @@ def load_side_agents(
                 data.calls = kept
             result[(main.slug, main.sid)].append(data)
     return result
+
+
+def polling_cost(
+    segment: Segment,
+    result_event: Event,
+    rate: float,
+) -> float:
+    total = 0.0
+    for event in segment.session.events:
+        if (
+            event.kind != "tool_use"
+            or not event.poll_bytes
+            or event.agent_id[:14] != result_event.agent_id[:14]
+            or event.ln <= result_event.ln
+        ):
+            continue
+        next_compact = min(
+            [line for line in segment.session.compactions if line > event.ln] + [10**12]
+        )
+        carried = sum(
+            1
+            for call in segment.session.calls
+            if event.ln < call.ln < next_compact
+            and (call.ts is None or segment.window_since is None or call.ts >= segment.window_since)
+        )
+        total += rate * event.poll_bytes / 1024.0 * carried
+    return total
 
 
 def linked_side_agents(
@@ -723,7 +785,14 @@ def linked_side_agents(
         side_output = sum(call.output for call in side.calls)
         receipt_cost = rate * result_event.bytes / 1024.0 * carried
         agent_prompt_cost = rate * result_event.agent_input_bytes / 1024.0 * carried
-        actual = side_prompt + side_output + receipt_cost + agent_prompt_cost + notification_cost
+        actual = (
+            side_prompt
+            + side_output
+            + receipt_cost
+            + agent_prompt_cost
+            + notification_cost
+            + polling_cost(segment, result_event, rate)
+        )
         total_cost += actual
     return total_cost, count
 
@@ -790,6 +859,7 @@ def side_agent_context(
                 + rate * result_event.bytes / 1024.0 * carried
                 + rate * result_event.agent_input_bytes / 1024.0 * carried
                 + notification_cost
+                + polling_cost(segment, result_event, rate)
             )
             if actual <= 0:
                 continue
@@ -847,7 +917,7 @@ def per_ticket_costs(
         if key not in ("dispatch", "review") or not segment.tickets:
             continue
         side_cost, _ = linked_side_agents(segment, side_map)
-        ticket_count = len(segment.tickets)
+        ticket_count = len({number for _, number in segment.tickets})
         cost = (segment.prompt + segment.output + side_cost) / ticket_count
         values[key]["loose"].append((cost, ticket_count))
         if not segment.is_continuation:
@@ -928,8 +998,9 @@ def codex_log_tokens(path: str) -> Optional[int]:
 
 def guardrail_metrics(
     scratch: Optional[str], since: Optional[dt.datetime], until: Optional[dt.datetime]
-) -> Dict[str, Any]:
+) -> Tuple[Dict[str, Any], int]:
     reject_rounds = 0
+    reject_skipped = 0
     codex_total = 0
     codex_rework = 0
     if scratch and os.path.isdir(scratch):
@@ -942,7 +1013,11 @@ def guardrail_metrics(
                         date = DATE_RE.search(raw_line)
                         if not date:
                             continue
-                        timestamp = parse_time(date.group(0))
+                        try:
+                            timestamp = parse_time(date.group(0))
+                        except UsageError:
+                            reject_skipped += 1
+                            continue
                         if (since is None or timestamp >= since) and (until is None or timestamp < until):
                             reject_rounds += 1
             except OSError:
@@ -952,7 +1027,7 @@ def guardrail_metrics(
             match = CODEX_NAME_RE.match(name)
             tokens = codex_log_tokens(path) or 0
             codex_total += tokens
-            if match and match.group(2):
+            if match and not CODEX_FIRST_RE.match(name):
                 codex_rework += tokens
     since_text = (since or EPOCH).isoformat()
     until_text = (until or dt.datetime.now(TZ)).isoformat()
@@ -973,11 +1048,12 @@ def guardrail_metrics(
                     rollbacks += 1
     except (OSError, subprocess.SubprocessError):
         rollbacks = 0
-    return {
+    metrics = {
         "reject_rounds": reject_rounds,
         "codex_rework_ratio": round(codex_rework / codex_total, 4) if codex_total else 0.0,
         "rollbacks": rollbacks,
     }
+    return metrics, reject_skipped
 
 
 def format_wan(value: float) -> str:
@@ -997,6 +1073,7 @@ def format_time(value: Optional[dt.datetime]) -> str:
 
 
 def render_markdown(payload: Dict[str, Any], bad_rows: int) -> str:
+    reject_skipped = payload.get("params", {}).get("reject_skipped_dates", 0)
     lines: List[str] = ["## duo-status 用量报表", ""]
     params = payload["params"]
     lines.extend(
@@ -1081,7 +1158,11 @@ def render_markdown(payload: Dict[str, Any], bad_rows: int) -> str:
             f"| codex 返工占比 | {guard['codex_rework_ratio'] * 100:.1f}% |",
             f"| 合并后回滚数 | {guard['rollbacks']} |",
             "",
-            "> codex 日志取不到用量时按 0 计入占比的分母。跳过损坏行 " + str(bad_rows) + "。",
+            "> codex 日志取不到用量时按 0 计入占比的分母。跳过损坏行 "
+            + str(bad_rows)
+            + "；REJECT 小节日期无法解析跳过 "
+            + str(reject_skipped)
+            + " 条。子代理折算率固定 250 tokens/KB（未按主线拟合）；codex 返工占比不按时间窗过滤。",
         ]
     )
     return "\n".join(lines) + "\n"
@@ -1173,6 +1254,7 @@ def build_payload(
         stage["prompt_output"] = int(stage["prompt_output"])
         stage["median_start_ctx"] = int(stage["median_start_ctx"])
     side_map = load_side_agents(sessions, args.since, args.until)
+    guardrails, reject_skipped = guardrail_metrics(args.scratch, args.since, args.until)
     payload: Dict[str, Any] = {
         "range": {
             "session_count": len(sessions),
@@ -1183,7 +1265,7 @@ def build_payload(
         "stages": stages,
         "per_ticket": per_ticket_costs(segments, side_map),
         "context": context_metrics(segments, side_map, args.since),
-        "guardrails": guardrail_metrics(args.scratch, args.since, args.until),
+        "guardrails": guardrails,
         "generated_at": dt.datetime.now(TZ).isoformat(timespec="seconds"),
         "params": {
             "root": os.path.abspath(args.root),
@@ -1192,6 +1274,7 @@ def build_payload(
             "since": format_time(args.since),
             "until": format_time(args.until),
             "scratch": os.path.abspath(args.scratch) if args.scratch else None,
+            "reject_skipped_dates": reject_skipped,
         },
     }
     return payload
