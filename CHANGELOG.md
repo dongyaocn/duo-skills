@@ -3,6 +3,13 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.9.3（2026-11-29）
+
+- **duo-review 1.3.2 → 1.3.3**：`references/lessons.md` 回灌 3 条——「审查与判读」节：票面根因假设须可证伪（按假设修复后仍 XX 且零异常日志即排除异常路径，别在 try/catch 上再叠 try/catch；临时 `[diag]` 时间线回显中间量后还原；责任在编排方如实写进 Comments）；「后端框架与数据库」节：TP5.0 `model()` 是进程级单例，长驻 worker 内第二次 `save()` 退化成 UPDATE 首行（`Loader.php:443` / `Model.php:1189–1206`，php-fpm 无感、BusinessWorker 必现）——常驻进程内写入一律 `Model::create()` / `new` 实例，回归断言让同一 worker 触发 ≥2 次；「环境与工具」节：优雅重载后「worker 首次 OK、再次 XX」是进程级状态残留的典型指纹，SIGUSR1 不断外部 WS 可作最小重启面。
+- **duo-dispatch 1.3.1 → 1.3.2**：`references/lessons.md` 回灌 1 条——「简报内容与契约」节：工单「定位」节的根因假设须写成可证伪命题并给判别步骤，涉及常驻进程的简报写明写库姿势（`Model::create()` / `new`，禁 `model()->save()`）与同 worker ≥2 次触发的回归要求。
+- 补记（随本版一并发布，来自 performance-appraisal 工单01/03 的两条派工侧经验，提交 `f3cb484` 未单独记节）：「简报构建/自检命令须兼容 codex 沙箱（interop 被挡时实施方自行找等效通路并申报）」「子模块仓票的主仓真源交付物路径须写主仓绝对路径并配套沙箱授权」。
+- 来源：test-suite-triage 工单09（坐席离线回池 pooled 系统消息间歇不入库）验收——票面假设被实跑证伪，真实根因为 `model()` 单例退化，验收代修 `Chat::create`（后端 develop `e1448e78`）。本版仅回灌经验，无流程变更；两份 SKILL.md 除 version 行外未改。
+
 ## 1.9.2（2026-11-29）
 
 - **duo-review 1.3.1 → 1.3.2**：`references/lessons.md` 回灌 2 条——「审查与判读」节：历史/列表类查询「正序 + limit」截掉的是最新数据（商家端会话接待热修实例：`createtime asc + limit(500)` 在会话累计 728 行后新发消息无回显；取最新窗口一律 `desc + limit` 后反转或游标分页，回归断言在 >N 行会话上取证）；「演练脚本与断言」节：演练账号与用户手动测试账号共用一对会互相污染（每轮写入约 16 行既触发截断又混进用户测试会话；演练用专用买家账号或演练后清理，简报写明写入的账号对）。

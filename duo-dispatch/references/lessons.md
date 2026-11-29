@@ -42,6 +42,8 @@
 - **简报里的脚本引用带扩展名与安装后路径**（duo-token-opt 工单02 实例）/ 工单与简报逐字插入文字写「用 `scripts/test-summary` 聚合」，实施方逐字照抄进 SKILL.md，读者无法解析路径、也不知安装后是 `~/.claude/skills/duo-review/scripts/test-summary.sh` / 逐字插入文字里的文件引用一律写全 `<skill>/scripts/<名>.sh`，涉及安装副本的再补 `~/.claude/skills/<skill>/…`；简报定稿前把「逐字插入文字」当最终交付物再审一遍。
 - **编排方自检脚本放主项目 `.scratch/<feature>/tmp/`，不送进实施 worktree**（duo-token-opt 工单01→02 实例）/ 01 把 `.duo-selfcheck.sh` 送进 worktree，被实施方按 DoD「不得纳入 .duo-*」连带清理（也是 `-o` 写失败同因），验收时得从 /tmp 拷回 / 自检脚本与简报同住 `.scratch`（tmp/ 不入库），路径写进工单 Comments；DoD 改成「不删 `.duo-*`，只显式 `git add` N 个路径」——白名单 add 代替清理 untracked。
 - **简报里既有助手函数的返回形态必须以源码为准**（test-suite-triage 工单08 实例）/ 简报 §5.1(c) 凭记忆写「`mysqlExec` 返回 Buffer，故 `.toString().trim()`」，实际该函数 `execFileSync` 的结果没有 `return`（返回 undefined）；实施方逐字照抄简报代码块、偏离说明如实写「无」，验收代跑 3 轮新增断言全 `Cannot read properties of undefined (reading 'toString')` / 简报凡引用既有函数的返回值，落笔前读该函数源码（有无 `return`、返回 Buffer / 字符串 / JSON），把「已核对源码 L<n>」写进简报；不靠记忆，也不把「应该返回什么」写成事实。本条与「凭记忆写的契约逐项实证」同源——实证清单须含**返回形态**。
+- **工单「定位」节的根因假设须写成可证伪命题，并提示常驻进程的写库姿势**（test-suite-triage 工单09 实例，2026-11-29）/ 开票写「GatewayClient 瞬时异常拖垮入库」，实施方忠实落地 try/catch + 日志提级却修不好（真实根因 `model()` 单例在 BusinessWorker 内退化 UPDATE），白耗一轮实施 + 验收方临时诊断 / 「定位」节把假设写成可证伪命题并给判别步骤（如「若 XX 轮无新增 error 日志则假设不成立，下一步取证 save 返回值与主键」）；涉及 chat-server BusinessWorker 等常驻进程的简报，环境教训节写明「常驻进程内写库用 `Model::create()` / `new` 实例，禁用 `model()->save()`」，并要求演练在同一 worker 内触发 ≥2 次作回归断言。
+
 
 ## 验收方代跑命令块
 

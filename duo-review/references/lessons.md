@@ -17,6 +17,8 @@
 - **Spec 轴公式/口径类争议用「变体对照」量化裁定**（duo-token-opt 工单03 r2 实例）/ Spec 子代理指「单票分子多算回执/通知/轮询，恐超 +5%」，实跑却在容差内——无法凭读数判定是噪声还是口径 / 把争议项改成 spec 口径的 /tmp 副本（一行 sed，不动 worktree）跑同一冻结切片：与参考逐位一致即坐实偏差 100% 来自此项（本例 +3.1% → 0.0%），再决定代修 / 公式类争议一律跑变体，用「哪一项解释了偏差」代替「在不在容差内」。
 - **shell 脚本票的 Standards 轴必测三种边界：目录作参数、空文件、无尾换行文件**（duo-token-opt 工单02 实例）/ 实施方自检只跑简报测试矩阵（全过 / 有 FAIL / 无汇总行），`-r` 放行目录后 `read` 失败、`set -u` 崩溃 rc=1 且中断多文件；空文件经 `$(...)` + here-string 多出一行空输出 / 验收 shell 脚本时在矩阵外加跑这三种边界，表达式级修复按「验收代修三要件」处置。
 - **历史/列表类查询「正序 + limit」截掉的是最新数据**（seat-workbench-v2 热修实例，2026-11-29）/ 商家端会话历史 `order('createtime asc')->limit(500)` 在会话累计 728 行后只返回最早 500 条——新发消息永远不在返回集，前端以重拉 history 作发送回显，表现为「发不出去 / 无回显」（消息实际已入库并已推送）；存量代码潜伏到数据量越线才暴露，演练只断言「最新消息可见」且会话行数 <500 时全绿 / 审查对「按时间正序取 N 条」逐处过目：取最新窗口一律 `desc + limit` 后反转（或游标分页）；回归断言要在 >N 行的会话上取证（行数不足则造数）；排障口诀——「发出去了但界面没有」先对比「库内最新行」与「接口返回末行」。
+- **票面根因假设须可证伪：按假设修复后仍 XX 且零异常日志，即排除异常路径，别在 try/catch 上再叠 try/catch**（test-suite-triage 工单09 实例，2026-11-29）/ 票面把 CHAT `P1 断连回池入库` 间歇 XX 归因为「GatewayClient 瞬时异常拖垮入库」，实施方忠实落地 try/catch + 日志提级（Spec 轴 0 缺失），挂载后 P1 仍 2/3 且 XX 轮**零** error 日志、零 `[diag]` 异常回显；真实根因是进程级单例退化（见「后端框架与数据库」同日条目）/ 验收遇「按假设修复后仍失败」先判假设是否被证伪：新增 error 日志一条没有 = 异常路径未发生；用临时 `[diag]` 时间线在关键节点回显中间量（事务提交 / save 返回值与主键 / 探测结果），跑完 `git checkout -- <path>` 还原；责任在编排方，Comments 如实写明「开票假设被实跑证伪」，实施方不计 reject。
+
 
 ## 演练脚本与断言
 
@@ -64,6 +66,8 @@
 - **改共享库类前先列全部调用点，据此定最小重启面**（同上实例）/ `WanlChat::bind()` 既可能被 API 侧（php-fpm）也可能被常驻进程（chat-server）调用，若默认「改了聊天库就重启 chat 容器」会断开外部连接持有者；`grep -rn -- '->bind('` 列出调用点全在 api / index / admin 控制器、服务端进程侧零调用，验证只需 `docker restart php-app` + 清 `runtime/temp` / 涉及被多进程加载的库类，简报与验收命令块都先写「调用点清单 → 受影响进程 → 最小重启面」；能不碰常驻进程就不碰，必须重启时走用户确认时机。
 - **服务端 catch 日志须用配置允许的级别**（test-suite-triage 09 取证实例）/ `Log::record(..., 'info')` 被 `log.level = ['debug','error','sql']` 过滤——catch 块等于静默吞异常，worker 内故障零痕迹（容器内 ptrace/strace 不可用时无法事后取证）/ catch 日志一律 `'error'` 级并带 `get_class($e)` + `file:line` + 业务键；审查时对「catch + 低级别日志」逐处过目。
 - **Workerman 3.5.22 独立脚本用 `Timer` 须显式 `\Workerman\Lib\Timer::init()`**（工单06 变异检查实例）/ CLI 探针里 `Timer::add` 回调永不触发且无报错（独立脚本未加载 worker 事件循环初始化）/ 容器内复刻 worker 定时逻辑的探针先 `Timer::init()`，或改用 `pcntl_alarm`/SIGALRM 回调。
+- **TP5.0 `model()` 是进程级单例：长驻 worker 内第二次 `save()` 退化成 UPDATE 首行**（test-suite-triage 工单09 实例，2026-11-29）/ `Loader::model()` 以 `self::$instance[$name.$layer]` 缓存实例（Loader.php:443），`Model::save()` 首次 INSERT 后置 `isUpdate=true` 并回填主键（Model.php:1189–1206），之后每次 `model(...)->save([...])` 都变成 `UPDATE … WHERE id=<首行>`——系统行内容相同时 `affected=0`、永不新增行，且无任何报错；php-fpm 每请求重置进程态无感，Workerman BusinessWorker / 常驻命令行 / 队列消费者内必现（实测同一 worker 首轮 `ret=1 id=2100`，后续 `ret=0 id='2100'`）/ 常驻进程内写入一律 `\app\...\Model::create([...])`（每次 `new static()`，保留 `autoWriteTimestamp`）或显式 `new` 实例；审查对「常驻进程调用链上的 `model(...)->save()`」逐处过目；回归断言须让同一 worker 进程触发 ≥2 次（演练连跑 3 轮即可覆盖 4 worker 随机派发）。
+
 
 ## 前端与视觉验证
 
@@ -126,6 +130,8 @@
 - **README/文档相对链接以文件自身目录为基准核对**（工单04 r2 Standards 实例）/ `tests/README.md` 内写 `(tests/ENV-RECOVERY.md)`，渲染解析成 `tests/tests/…` 断链而 markdown 源看不出 / 文档类交付的每个相对链接用 `ls <文档目录>/<链接目标>` 实测一遍。
 - **codex 日志 `tokens used` 粗 grep 会把被写入的脚本源码里的同名字串算进去**（duo-token-opt 工单03 r2 实例）/ `grep -c 'tokens used'` 得 54 块、以为「取首非末」可观测；按被审脚本的真实正则 `^\s*tokens used\s*$`（去 ANSI）每份恰 1 处，零观测差 / 审查子代理报「多块可观测」时先用被审脚本自己的正则复核，再决定代修还是留档。
 - **验收代跑 CHAT 出现「新 XX」（M1 / P4 / D8 补投）先查店主外部客户端，再定性回归**（test-suite-triage 工单05 第 7 点复核实例）/ 两轮 run-all 内 CHAT 分别 D8 补投超时中断（15/1/0）、新增 `P4 原坐席重新认领成功` / `P4 店主bind态转店主允许`，直跑又新增 M1；只读探针 + nginx 访问日志坐实：商家后台 PC 商家端页面以店主身份开着，对买家消息创建同秒 `POST /index/wanlshop/chat/read.html` 置读并参与会话认领；演练脚本只对 D8 做了外部连接防护，M1（依赖店主未读）与 P4（依赖待接会话无人认领）裸露 / CHAT 新 XX 先 `docker logs --since 10m nginx-server | grep -E 'chat/(read|claim)'` 看有无非 `node` UA 调用（容器日志时间为 UTC），有则按环境干扰归因并在报告写明外部持有者——不动它、不重启 chat-server（会断外部连接，须用户定时机）；必要时用只读探针复现断言前提再下结论。
+- **优雅重载后「worker 首次事件 OK、再次 XX」是进程级状态残留的典型指纹**（test-suite-triage 工单09 实例，2026-11-29）/ `kill -USR1` 让 4 个 BusinessWorker 换代，每个新进程首次 `save()` 是 INSERT（OK）、第二次起退化 UPDATE（XX）；Gateway `routerBind` 把连接事件随机派给 4 个 worker 之一，演练表现为「间歇」；长驻多日的 worker 则全部退化（开票时八轮 7 XX）/ 排障口诀——重载后首轮全绿、后续轮次变红 = 先查进程内单例 / 静态缓存，再查外部干扰；Workerman 优雅重载（SIGUSR1）不断外部 WS（三次重载 CID 236 / 662 / 663 全程 ESTABLISHED，master / Gateway pid 不变），可作为 chat-server 类常驻进程的最小重启面，优先于整容器重启（后者须用户定时机）。
+
 
 ## 流程与归档
 
@@ -140,3 +146,4 @@
 - **验收代修三要件**（duo-token-opt 工单03 r2 / test-suite-triage 工单04 r2 实例）/ 代修不是「顺手改」：须同时满足 ① 正确形态无歧义（spec 原文 + 参考实现双证）② 改动为表达式级 ③ 代修后可逐位验证（输出与参考对齐或读数不变）/ 三要件缺一走 reject；满足则代修入实施分支 + Comments 如实记录代修前后读数——两张一行修复打回会让 Rejects 推到 2 升级人工，不成比例。
 - **编排方直执行的数据类工单（删数据）：先 dry-run 计数，再单事务 + 事务内断言**（test-suite-triage 工单05 实例）/ 工单里的残留计数开票后即过时（`S13%SUP` 47→49、权限组记 0 实为 9、「319/691」是行 id 不是计数），凭票面数字 DELETE 会漏删或误判 / 执行前把同一段 SQL 改成 SELECT COUNT 做 dry-run 对账；DELETE 放进 `START TRANSACTION`，每段取 `ROW_COUNT()`，再用 `SELECT JSON_EXTRACT(IF(<期望>,'{}','ASSERT …'), '$')` 做断言——不过即 ERROR 3141 中断、连接断开自动回滚；COMMIT 前后各取一张计数表并另起会话复核；前置整库备份并校验可导入。
 - **完成报告的自比对数字也要对 diff 实测**（duo-token-opt 工单02 实例）/ 报告「duo-review 字节差 0」实为 +1（新增列表前多一个分隔空行），自比对段凭印象写 / 报告里凡引用字节 / 行数 / 条数的句子，验收时 `wc -c` / `wc -l` 实测核对；差 1 的笔误留档不改报告，差得大按「报告与 diff 矛盾」处理。
+
