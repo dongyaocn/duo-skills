@@ -3,6 +3,11 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.9.2（2026-11-29）
+
+- **duo-review 1.3.1 → 1.3.2**：`references/lessons.md` 回灌 2 条——「审查与判读」节：历史/列表类查询「正序 + limit」截掉的是最新数据（商家端会话接待热修实例：`createtime asc + limit(500)` 在会话累计 728 行后新发消息无回显；取最新窗口一律 `desc + limit` 后反转或游标分页，回归断言在 >N 行会话上取证）；「演练脚本与断言」节：演练账号与用户手动测试账号共用一对会互相污染（每轮写入约 16 行既触发截断又混进用户测试会话；演练用专用买家账号或演练后清理，简报写明写入的账号对）。
+- 来源：seat-workbench-v2 用户报障「会话接待发不出去消息 / 聊天界面无回显」取证与热修（后端 develop `7b46e6ab`）。本版仅回灌经验，无流程变更；duo-review SKILL.md 除 version 行外未改。
+
 ## 1.9.1（2026-11-29）
 
 - **duo-dispatch 1.3.0 → 1.3.1**：`references/lessons.md`「简报内容与契约」节回灌 1 条（test-suite-triage 工单08 验收实例）——简报里既有助手函数的返回形态必须以源码为准（`mysqlExec` 不 return，简报凭记忆写「返回 Buffer」，实施方照抄后新增断言 3 轮全红，验收代修）。
