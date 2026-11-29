@@ -36,8 +36,10 @@ try:
     if not lines:
         silent_exit()
 
-    # tail 可能截断首行；丢弃该行，避免把不完整记录当作有效 transcript 行。
-    searchable_lines = lines[1:] if len(lines) > 1 else []
+    # tail 可能截断首行；仅当文件大于读取窗口（首行必被截断）时丢弃该行，
+    # 文件不超过窗口时 tail 输出的是完整文件，首行是完整记录、不得误丢。
+    drop_first = os.path.getsize(transcript_path) > 4194304
+    searchable_lines = lines[1:] if drop_first else lines
     for raw_line in reversed(searchable_lines):
         try:
             row = json.loads(raw_line)
@@ -66,7 +68,8 @@ try:
             + token_count(creation_key)
         )
         raw_threshold = os.environ.get("DUO_CTX_THRESHOLD", "350000")
-        if not raw_threshold.isdigit() or int(raw_threshold) <= 0:
+        # isdecimal 而非 isdigit：'²'/'①' 等 isdigit 为 True 但 int() 抛错，会被外层 except 吞成「不提醒」而非回落缺省
+        if not raw_threshold.isdecimal() or int(raw_threshold) <= 0:
             raw_threshold = "350000"
         threshold = int(raw_threshold)
         if context < threshold:
