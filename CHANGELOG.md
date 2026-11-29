@@ -3,6 +3,26 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.9.0（2026-11-29）
+
+来源：duo-token-opt 工单 02 accept（7ba6b97）。四份 SKILL.md 新增行为规则节、duo-review 新增脚本——均为新增能力 → minor。
+
+- **duo-review 1.2.0 → 1.3.0**
+  - 铁律新增第 7 条「质量硬约束」：四步验收、三源核对、完成报告四要素、「退出码不算依据」不得因上下文压缩或换会话跳过；双轴审查保留双子代理形态；只允许去掉重复取证与冗余回传（截图单通道、子代理结论落盘 + 定位回传）。
+  - §2③ 新增第 4 条「读取规范（省 token 不省步骤）」：长命令 / heredoc / 多行脚本先落盘再执行；后台任务输出只 `tail -n` / `grep`；提交历史 `git log --oneline -n`、改动概览 `git diff --stat`；测试输出先落盘再用 `scripts/test-summary` 聚合。
+  - 收口联动新增「每票换会话（默认）」与「水位闸门」（首波 35 万，试跑 ≥5 票且护栏不恶化后收到 25 万）。
+  - 新增 `scripts/test-summary.sh`：把演练 / 测试日志聚合成「汇总行 + 失败明细」（明细至多 20 行、每行截断 200 字符、含 `SKIP` 的行不计失败；退出码 0 / 1 / 2），替代逐段 tail / grep。
+- **duo-dispatch 1.2.0 → 1.3.0**
+  - §2 新增第 8 条「子代理阈值与回传格式」：素材调研优先内联，主线上下文 ≥30 万且预计调用很多时才派取证子代理；实施一律交 codex；回传统一「结论落盘 + 定位回传」。
+  - §6 新增「读取规范」（多行命令先落盘脚本再执行；后台输出只看 `tail -n` / `grep -c`，不整读 codex 日志）。
+  - §7 新增「三源核对的读取规范」（last-message 直接读；分支改动 `git diff --stat`；报告四要素 `grep -c`；codex 日志只在 last-message 缺失时 `tail -n 30`，不得为确认完成而整读）。
+  - 收口联动新增「每票换会话」。
+- **duo-handoff 1.0.1 → 1.1.0**：触发时机新增第 4 条「每张票验收收口后（票间交接模式）」；新增「票间交接模式（每票换会话时用）」节——不重写六节，在当日最新交接文档末尾追加 `## 票间更新 YYYY-MM-DD HH:mm`，不超过 15 行，只写刚收口的票 / 在飞任务 / 下一张票与续接命令 / 待用户配合事项。
+- **duo-intake 1.1.0 → 1.2.0**：§1 新增第 5 条「续段护栏」（续段累计 ≥10 轮提示落盘后 `/compact` 或开新会话，不在高上下文下继续拆单）；边界新增「调研类子代理阈值」。
+
+注入体量：duo-review/SKILL.md 19,292 → 21,033 B（上限 23,500）；duo-dispatch/SKILL.md 11,368 → 12,585 B（上限 15,000）。四份 SKILL.md 均只增不改（删除行仅旧 version 行）。
+- **经验回灌（工单 02 验收 + test-suite-triage 工单 05 执行）**：duo-review `references/lessons.md` +3 条（shell 脚本边界三测；数据类工单 dry-run + 单事务 + 事务内断言；报告自比对数字实测核对），duo-dispatch `references/lessons.md` +3 条（简报脚本引用带扩展名与安装后路径；自检脚本放主项目 tmp/ 不进 worktree；实施方逐行 spawn 通病）。版本已含在本节 minor 升版内。
+
 ## 1.8.0（2026-11-29）
 - **duo-review 升 1.2.0**：活文档外移——「常见陷阱与对策」节与「收口联动」节下的 108 条经验条目搬到 `references/lessons.md`（7 节：审查与判读 / 演练脚本与断言 / 后端框架与数据库 / 前端与视觉验证 / Git、worktree 与合入 / 环境与工具 / 流程与归档），SKILL.md 只留「经验索引」（awk 读取命令 + 何时读表）与 5 条步骤内一行指引，§10 回灌锚改指向 `references/lessons.md` 并连 `references/` 目录同步安装副本；条目逐字守恒（仅 2 处节名/路径机械替换），注入体量 70,804 B → 19,292 B。
 - **duo-dispatch 升 1.2.0**：同构外移 60 条到 `references/lessons.md`（6 节：简报内容与契约 / 验收方代跑命令块 / 演练脚本与造数 / 实施方与 Codex 沙箱 / 环境与部署 / 并行与流水线），SKILL.md 留经验索引与 2 条步骤内指引（2 处节名/路径机械替换）；注入体量 39,520 B → 11,368 B。
