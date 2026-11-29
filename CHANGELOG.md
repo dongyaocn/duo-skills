@@ -3,6 +3,11 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.8.0（2026-11-29）
+- **duo-review 升 1.2.0**：活文档外移——「常见陷阱与对策」节与「收口联动」节下的 108 条经验条目搬到 `references/lessons.md`（7 节：审查与判读 / 演练脚本与断言 / 后端框架与数据库 / 前端与视觉验证 / Git、worktree 与合入 / 环境与工具 / 流程与归档），SKILL.md 只留「经验索引」（awk 读取命令 + 何时读表）与 5 条步骤内一行指引，§10 回灌锚改指向 `references/lessons.md` 并连 `references/` 目录同步安装副本；条目逐字守恒（仅 2 处节名/路径机械替换），注入体量 70,804 B → 19,292 B。
+- **duo-dispatch 升 1.2.0**：同构外移 60 条到 `references/lessons.md`（6 节：简报内容与契约 / 验收方代跑命令块 / 演练脚本与造数 / 实施方与 Codex 沙箱 / 环境与部署 / 并行与流水线），SKILL.md 留经验索引与 2 条步骤内指引（2 处节名/路径机械替换）；注入体量 39,520 B → 11,368 B。
+- 来源：duo-token-opt 工单 01（活文档外移）验收 round 1 accept（duo-skills `47dde0a`）。新增「经验索引 + references/lessons.md 按节读取」形态 → minor。
+
 ## 1.7.0（2026-11-29）
 - **duo-setup 升 1.1.0**：新增 `scripts/ctx-reminder.sh` 上下文水位提醒 hook 脚本与 SKILL.md 说明（duo-token-opt 工单06）；阈值解析改 `isdecimal` 并按文件大小决定是否丢弃 tail 首行（验收代修）。注册方式见 SKILL.md，注册动作须用户授权。
 - **duo-status 升 1.1.0**：新增 `usage` 用量报表子命令（`scripts/usage-report.py`，duo-token-opt 工单03）——按 B 切段法复算阶段成本、单票成本、上下文与护栏四组指标；`--compare a.json b.json` 前后对照并判定「单票成本中位降幅 ≥35%」「护栏是否恶化」。只读、仅输出聚合数字、不回显 transcript 原文；在冻结切片上单票成本四项与取证数字逐位一致。
