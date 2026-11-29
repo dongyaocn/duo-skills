@@ -39,6 +39,7 @@
 - **「公式冻结」须显式列排除项**（duo-token-opt 工单03 r2 Spec 实例）/ 简报写「公式冻结，取自参考实现 L57–126」并枚举包含项，未写排除项——实施方加了自认为更完整的 Agent 入参重读项，报告还称「按冻结公式」/ 冻结公式除包含项外写一行「不含：…」；报告里「按冻结公式」字样须能逐项对上枚举。
 - **简报里的脚本引用带扩展名与安装后路径**（duo-token-opt 工单02 实例）/ 工单与简报逐字插入文字写「用 `scripts/test-summary` 聚合」，实施方逐字照抄进 SKILL.md，读者无法解析路径、也不知安装后是 `~/.claude/skills/duo-review/scripts/test-summary.sh` / 逐字插入文字里的文件引用一律写全 `<skill>/scripts/<名>.sh`，涉及安装副本的再补 `~/.claude/skills/<skill>/…`；简报定稿前把「逐字插入文字」当最终交付物再审一遍。
 - **编排方自检脚本放主项目 `.scratch/<feature>/tmp/`，不送进实施 worktree**（duo-token-opt 工单01→02 实例）/ 01 把 `.duo-selfcheck.sh` 送进 worktree，被实施方按 DoD「不得纳入 .duo-*」连带清理（也是 `-o` 写失败同因），验收时得从 /tmp 拷回 / 自检脚本与简报同住 `.scratch`（tmp/ 不入库），路径写进工单 Comments；DoD 改成「不删 `.duo-*`，只显式 `git add` N 个路径」——白名单 add 代替清理 untracked。
+- **简报里既有助手函数的返回形态必须以源码为准**（test-suite-triage 工单08 实例）/ 简报 §5.1(c) 凭记忆写「`mysqlExec` 返回 Buffer，故 `.toString().trim()`」，实际该函数 `execFileSync` 的结果没有 `return`（返回 undefined）；实施方逐字照抄简报代码块、偏离说明如实写「无」，验收代跑 3 轮新增断言全 `Cannot read properties of undefined (reading 'toString')` / 简报凡引用既有函数的返回值，落笔前读该函数源码（有无 `return`、返回 Buffer / 字符串 / JSON），把「已核对源码 L<n>」写进简报；不靠记忆，也不把「应该返回什么」写成事实。本条与「凭记忆写的契约逐项实证」同源——实证清单须含**返回形态**。
 
 ## 验收方代跑命令块
 

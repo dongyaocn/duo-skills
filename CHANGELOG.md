@@ -3,6 +3,12 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.9.1（2026-11-29）
+
+- **duo-dispatch 1.3.0 → 1.3.1**：`references/lessons.md`「简报内容与契约」节回灌 1 条（test-suite-triage 工单08 验收实例）——简报里既有助手函数的返回形态必须以源码为准（`mysqlExec` 不 return，简报凭记忆写「返回 Buffer」，实施方照抄后新增断言 3 轮全红，验收代修）。
+- **duo-review 1.3.0 → 1.3.1**：`references/lessons.md` 回灌 2 条——「演练脚本与断言」节：bash `IFS=$'\t' read` 首字段为空被吞、字段左移（工单08 回收脚本实例；改 `CONCAT_WS('|')` + `IFS='|' read`，mock 沙箱覆盖空集路径）；「环境与工具」节：验收代跑 CHAT 出现新 XX（M1 / P4 / D8 补投）先查店主外部客户端再定性回归（工单05 第 7 点复核实例；商家后台 PC 页面以店主身份实时置读并参与会话认领）。
+- 来源：test-suite-triage 工单 08（额度流水回收脚本）验收 round 1 accept、工单 05（夹具五类清理）验收第 7 点复核 PASS。本版仅回灌经验，无流程变更；两份 SKILL.md 除 version 行外未改。
+
 ## 1.9.0（2026-11-29）
 
 来源：duo-token-opt 工单 02 accept（7ba6b97）。四份 SKILL.md 新增行为规则节、duo-review 新增脚本——均为新增能力 → minor。
