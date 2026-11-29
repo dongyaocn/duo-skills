@@ -31,7 +31,7 @@ Data model and metric contract:
   Reinjection counts the 2nd and later occurrence of a skill name in one session.
 * Side-agent inline/actual uses swallowed unique tool-result bytes, the main line's
   token/KB rate (250 when unavailable), post-return calls retained in the same compact
-  epoch, and receipt/notification/prompt bytes carried by those calls.  Only aggregate
+  epoch, and receipt/notification/polling bytes carried by those calls.  Only aggregate
   ratios are emitted.
 * Guardrails scan the given scratch tree for dated REJECT headings, codex logs (last
   ``tokens used`` value; any ``NN-codex*.log`` other than ``NN-codex.log`` means
@@ -793,7 +793,9 @@ def linked_side_agents(
             + notification_cost
             + polling_cost(segment, result_event, rate)
         )
-        total_cost += actual
+        # Per-ticket "side-agent Σ" is the sub-agent's own prompt+output only
+        # (issue §4.2 / reference B50); the full actual cost belongs to the ratio.
+        total_cost += side_prompt + side_output
     return total_cost, count
 
 
@@ -857,7 +859,6 @@ def side_agent_context(
                 sum(call.prompt for call in side.calls)
                 + sum(call.output for call in side.calls)
                 + rate * result_event.bytes / 1024.0 * carried
-                + rate * result_event.agent_input_bytes / 1024.0 * carried
                 + notification_cost
                 + polling_cost(segment, result_event, rate)
             )
@@ -979,13 +980,16 @@ def context_metrics(
 def codex_log_tokens(path: str) -> Optional[int]:
     pending = False
     checked = 0
+    last: Optional[int] = None
     with open(path, "r", encoding="utf-8", errors="replace") as handle:
         for raw_line in handle:
             line = ANSI_RE.sub("", raw_line.rstrip("\r\n"))
             if pending:
                 match = TOKEN_NUMBER_RE.match(line)
                 if match:
-                    return int(match.group(1).replace(",", ""))
+                    last = int(match.group(1).replace(",", ""))
+                    pending = False
+                    continue
                 checked += 1
                 if checked >= 4:
                     pending = False
@@ -993,7 +997,7 @@ def codex_log_tokens(path: str) -> Optional[int]:
             if TOKENS_USED_RE.match(line):
                 pending = True
                 checked = 0
-    return None
+    return last
 
 
 def guardrail_metrics(

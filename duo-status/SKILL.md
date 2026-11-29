@@ -57,4 +57,4 @@ metadata:
 
 - Status 行格式异常（无时间戳/未知态）：归入"待分诊"并在该行标注 `⚠ 状态行异常`。
 - 一个 feature 目录无 issues/ 子目录：跳过。
-- 本 skill 不做任何 git 操作与文件写入。
+- 本 skill 不写 git（`usage` 子命令只读调用 `git log` 取提交主题）；文件写入仅限用户显式给出路径的 `--json` 落盘。
