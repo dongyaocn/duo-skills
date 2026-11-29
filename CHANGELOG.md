@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.6.7（2026-11-29）
+- **duo-review 升 1.1.7**：活文档回灌 2 条（performance-appraisal form-align 工单02 验收实例）——封装组件 data-testid 经 $attrs fallthrough 双落点（包裹 DIV + 内部原生控件），Playwright strict 二义超时，断言选择器须限定标签名 / 前端子仓实施票视觉验证走「实施 worktree 自建 dev server」通路（pnpm install --prefer-offline 约 12s 即可自起，收尾 pgrep 补杀 vite 孤儿，不动常驻 demo 现场）。
+- 来源：form-align 工单02（前端 maxlength 批量补齐 25 文件 69 处）验收 round 1 accept 的视觉取证两坑；本版仅回灌经验，无流程变更。
+
 ## 1.6.6（2026-11-29）
 - **duo-review 升 1.1.6**：活文档回灌 2 条（test-suite-triage 工单06 验收实例）——新增回归单测的区分力要用基线实跑证明（变异检查：修复文件换回基线版跑新测试必须出现红，红的集合写进报告留档）/ 改共享库类前先列全部调用点，据此定最小重启面（避免不必要地重启常驻进程、断开外部连接持有者）。
 - 来源：票 D 工单06（服务端：坐席断线后会话实时回待接池，修复 `WanlChat::bind` 恒返回 false）验收 round 1 accept 的双轴审查与变异检查；本版仅回灌经验，无流程变更。

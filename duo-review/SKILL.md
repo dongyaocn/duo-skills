@@ -2,7 +2,7 @@
 name: duo-review
 description: 接收工单号并对已派工分支做四步验收，accept 则合并置 done；reject 则写回分级反馈并携反馈自动重派，Rejects 满 2 升级人工
 metadata:
-  version: "1.1.6"
+  version: "1.1.7"
 ---
 
 # 验收 Codex 交付（duo-review）
@@ -293,3 +293,5 @@ push 失败（网络/权限）不阻塞验收结论，报告失败并保留改�
 - **读含内置凭据的脚本前先定位口令行号，跳过或经脱敏管道再读**（test-suite-triage 票A 验收实例，两天内第二次失手）/ 验收方用 `Read` / `sed -n` 读 `chat-drill.cjs` 的数据库封装段核逻辑，没走脱敏打印，`mysqlExec` 回退行里的本地测试库口令原样进入会话记录（上一次是盘点时用无边界正则配 `-o` 打印命中内容）；两次都不是写进文件，而是回显进会话 / 凡目标文件可能含内置凭据（演练脚本顶部连接命令、`mysql -p`、`PASSWORD=`、`mysqlExec` 段）：先 `grep -n` 只取行号（`cut -d: -f1`），读取范围避开这些行；避不开时经脱敏管道输出（`sed -E` 把连接参数值替换为 `***`）再进会话；失手后当轮如实报告（哪份文件、哪类凭据、进了哪些输出），并提请轮换口令。
 - **新增回归单测的区分力要用基线实跑证明，不能停在推理**（test-suite-triage 工单06 实例）/ 修 bug 票带 6 条新单测，Spec 轴子代理只靠推演断言「基线版会让 #1/#2/#6 变红」；编排方把修复文件临时换回基线版（`cp`，不碰 index）再跑新测试，实测 `Tests: 17, Failures: 3` 且恰为这三条，另 3 条在基线上假绿 / 凡「修复 + 回归用例」票，验收加一步变异检查：修复文件换回基线版跑新测试必须出现红，红的集合写进报告「留档」；全绿即测试无回归价值，按验收标准无证据处理。
 - **改共享库类前先列全部调用点，据此定最小重启面**（同上实例）/ `WanlChat::bind()` 既可能被 API 侧（php-fpm）也可能被常驻进程（chat-server）调用，若默认「改了聊天库就重启 chat 容器」会断开外部连接持有者；`grep -rn -- '->bind('` 列出调用点全在 api / index / admin 控制器、服务端进程侧零调用，验证只需 `docker restart php-app` + 清 `runtime/temp` / 涉及被多进程加载的库类，简报与验收命令块都先写「调用点清单 → 受影响进程 → 最小重启面」；能不碰常驻进程就不碰，必须重启时走用户确认时机。
+- **自定义封装组件的 data-testid 会经 $attrs fallthrough 双落点**（performance-appraisal form-align 工单02 验收实例）/ FaTextarea 等透传型封装组件（未声明 props 经 `v-bind="$attrs"` 下传）把 `data-testid` 同时落在包裹 DIV 与内部原生控件上——`querySelector` 取文档序第一个命中（DIV），Playwright strict 模式对多命中直接超时报二义，报错 aka 列表里其实已给出真身快照 / 断言选择器限定标签：`textarea[data-testid=...]` / `input[data-testid=...]`；遇「waiting for locator 超时但报错 aka 显示元素就在 DOM」先怀疑 testid 双落点，报错快照本身就是可用证据。
+- **前端子仓实施票的视觉验证走「实施 worktree 自建 dev server」通路**（同上实例）/ 常驻 demo/dev worktree 正跑别的分支（如 deploy 线），切它的分支污染现场；worktree 缺 node_modules 曾被视为拦路虎 / 实施工单 worktree 内 `pnpm install --prefer-offline`（pnpm workspace 有全局 store 缓存时约 12s）+ `pnpm exec vite --port <空闲端口>` 即可自起 dev，验证完 TaskStop 后 **pgrep 补杀 `vite --port` 孤儿**（TaskStop 只杀 pnpm 不杀 vite 子进程）；build 同一 worktree 代跑（install 就位后 36s 量级）——不依赖、不动用常驻现场。
