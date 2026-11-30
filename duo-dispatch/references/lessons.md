@@ -61,6 +61,7 @@
 - **匿名/安全类需求的「对齐通道」要在拆单时穷举并逐条定方案**（同上实例）/ spec 只写了「两表物理隔离」，雪花主键邻近、时间戳等值、匿名卷主键内嵌提交毫秒三条通道都是验收时才逐条冒出来，每条都要停下来等用户裁决，一张票拖三轮 / 拆单前对「匿名表 vs 身份表」做一次穷举：同事务写入的主键、各类时间戳/日期列、审计行的 IP/时间、群体规模；每条在 spec 里直接写「切断方案 / 明示接受」，不留到验收时裁决。
 
 
+- **归一化「置 null」类措辞须对 DDL NOT NULL DEFAULT 列甄别**（performance-appraisal cycle-auto-launch 工单01 实例）/ 简报写「MANUAL 模式下 CALC 专属字段应置 null」，实施方照做并与实体 `@TableField(updateStrategy=ALWAYS)` 组合——UPDATE SET trigger_hour=NULL 撞 DDL `NOT NULL DEFAULT 8`，所有 MANUAL 模板编辑 500，mock 单测测不到 DB 约束、实跑 e2e 才暴露，验收代修收口 / 简报凡写「置 null/清字段」逐字段对照 DDL：NOT NULL 列写「落 DDL 默认值（如 trigger_hour→8）」，NULL 列才写「置 null」；涉及 DDL 约束或 MyBatis-Plus 更新策略的交付物，简报验收节必加「实库/真实 UPDATE 链路验证」条目（Mockito mock 不走 SQL），环境教训写明「沙箱无 MySQL，migration 与约束类行为由验收方实库代跑」。
 ## 验收方代跑命令块
 
 - **跨库票验证通路写成可复制命令块**：stash 保护清单（脏文件逐一列名）→ detach 分支头 → 执行迁移 → 跑演练 → 切回 → stash pop，一段 bash 让验收方零思考代跑。

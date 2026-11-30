@@ -3,6 +3,11 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.9.6（2026-11-30）
+
+- **duo-review**：`references/lessons.md` 回灌 2 条（cycle-auto-launch 工单01/02 验收）——「审查与判读」：权限码/路由类惯例对照须先验全链再代修（路由 meta.auth→码→活端点三链+同构样本）；「环境与工具」：代跑环境三坑（PA_MYSQL_PORT 类端口缺省值、pnpm verify-deps 非交互失败以 `--config.verify-deps-before-run=false` 绕过、重启服务与 e2e 严格串行）。
+- **duo-dispatch**：`references/lessons.md` 回灌 1 条——「简报内容与契约」：归一化「置 null」措辞须逐字段对照 DDL（NOT NULL 列写落默认值；涉及 DDL 约束/更新策略的交付物必加实库验证条目，mock 测不到 SQL 层）。
+
 ## 1.9.5（2026-11-30）
 
 - **duo-review 1.3.4 → 1.3.5**：`references/lessons.md` 回灌 52 条——「审查与判读」节 9 条、「演练脚本与断言」节 18 条、「后端框架与数据库」节 3 条、「Git、worktree 与合入」节 1 条、「环境与工具」节 7 条、「流程与归档」节 14 条。要点：Sa-Token 无 token-prefix 时 "Bearer " 前缀头值即失配 401；Long 全局序列化为 string 后计数断言要 int() 化；匿名审计脱敏置空 userId 撞上平台「未登录不记日志」；骨架 DDL 缺陷到首个真实写入方才炸、代理 Mapper 单测测不出；负例变异是空操作；多项断言写成元组是恒真断言；带管理员 token 的脚本永远测不出鉴权缺口；鉴权补注解类工单的在线证据要两遍（未登录全拦截 + 无权限码账号逐端点 403）；测试脚本用 SQL 改权限时要想到底下的权限缓存；`pgrep -f` 自匹配与通配杀进程误伤；`-Dspring-boot.run.jvmArguments` 被模块 pom 写死的参数覆盖；客户端超时后服务端请求还会跑完并晚写库；「外部程序不可用则降级」类需求用验收桩把每条分支都实跑；验收方代修也要红绿对照与独立双轴审查；新写或改口径的验收脚本先对基线跑出「恰好失败在新增断言」的红；并行多票 rebase 成链后在链尾提交上做一次全量回归。

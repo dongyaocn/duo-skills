@@ -30,6 +30,7 @@
 - **审查指出「否定句的范围」时，先回到 spec 原文拆出「已有定论的子情形」直接修**（同上实例）/ 单位导出「不含其它单位成员姓名」——代修只剔了已匹配的提名，把「同名手工提名是否保留」整体当成待拍板；Spec 轴指出 spec 句子无条件，其中「姓名恰好是其它单位成员」已有定论 / 把笼统的待拍板项拆成「spec 已定论的子情形（直接修）」与「spec 确实没定的子情形（才升级给用户）」，不要把已有定论的部分推给用户。
 
 
+- **权限码/路由类「惯例对照」须先验全链再代修**（cycle-auto-launch 工单02 实例）/ 主列表端点挂 view/API 与全仓 list/MENU 样本不符，验收方照样本代修后才发现菜单显隐=前端路由 meta.auth 绑页面级 `:view` 码（IK9M1P 绑码约定），view 码须有活端点挂载否则扫描器 orphaned=1 失效——原实施形态（page 挂 view 恰好供码挂载）才是对的，代修反成回归需立即回滚 / 权限码类「惯例对照」先查三链：前端路由 meta.auth 绑什么码 → 该码是否有活端点（orphaned 机制） → 端点 action/type 是否自洽；对照样本须与目标页同构（有独立详情端点 vs 无详情端点的页面惯用形态不同），不符合时查绑码迁移史（migration 里 menu-permission-rebind 类）再动。
 ## 演练脚本与断言
 
 - **worktree 缺 node_modules 时 codex 自述「测试通过」是假的**（sm-weekly-slot-rework 工单02 实例）/ git worktree 不含 ignored 目录，node 依赖项目的新 worktree 无 node_modules——WSL 内 sqlite3 等原生模块跨 /mnt/e symlink 解析 `Cannot find module 'bindings'` 失败，测试以退出码 0 崩溃结束（尾部对象 dump+Node 版本号是信号），codex 仍自述「全部通过」 / 验收实跑先确认依赖可用：主仓有依赖时用 **Windows 侧 cp 挂载法**（备份主仓同名文件→从 worktree cat 覆盖→Windows node 跑→还原，不碰 index）；「尾部不是预期断言输出」即当红灯追，不信退出码。
@@ -174,6 +175,7 @@
 - **就绪判断写死的服务日志名要与实际启动传入的一致**（同上实例，验收方自认）/ 复验运行器就绪循环里 grep 的还是上一轮的日志名，旧文件不存在或恒含 Started 行：一次空等 180 秒后报「未就绪」，另一次则只靠端口判断侥幸通过 / 运行器把日志名做成变量，由启动命令与运行器共用同一个值；就绪判断用「端口在监听 + 本次日志出现 Started 行」两个条件。
 
 
+- **代跑环境三坑：端口环境变量/verify-deps 非交互失败/重启窗口撞 e2e**（cycle-auto-launch 实例）/ ① pa-main 测试连库端口走 `PA_MYSQL_PORT`（默认 3307，本机容器映射 3407），不带即 PermissionScannerTest 全体 JDBC 假失败；② pnpm `verifyDepsBeforeRun: prompt` 在非交互环境直接退出 `ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`（workspace setting 变化即触发），e2e 根本没跑但退出码像脚本失败——`pnpm --config.verify-deps-before-run=false test:e2e` 绕过（不触碰 install）；③ 验收方重启被测服务与 e2e 代跑并行，重启窗口内请求全 502，失败形态像用例自身缺陷 / 代跑前 `ss -tlnp` 核对服务端口与容器映射、盘点环境变量缺省值；pnpm 脚本被 verify-deps 拦时看日志首行（`$ playwright test` 都没出现=没跑起来）；重启服务与 e2e 严格串行。
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。
