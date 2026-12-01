@@ -10,6 +10,10 @@
  *                                          全部不可用：退出码 2，并打印最早重置时间与建议的一次性定时参数
  *   switch  --to <label> [--tool codex|claude]   手动切到指定钥匙
  *   usage   [--days N=1] [--top K=8] [--json]  Claude Code 主线自身的 token 消耗（本地 transcript 统计，零远端请求）
+ *   statusline [--install [--cron] | --uninstall [--cron] | --test]
+ *                                          Claude Code 状态栏：模型 · 本会话上下文 · 本会话/全机今日消耗 · GLM 账号余量快照（零 token）
+ *                                          --install 写 ~/.claude/settings.json 的 statusLine（备份 *.duo-statusline.bak），--cron 再追加每 10 分钟刷快照的 crontab
+ *   quota-snapshot.mjs / statusline.mjs / statusline.sh：状态栏的三件套（见各文件头），入口仍是本命令
  *
  * 铁律：token 值永不输出（只输出 sha256 前 8 位指纹）；token 只存在于钥匙池文件与目标配置文件。
  *
@@ -26,6 +30,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { collectUsage, renderUsage } from './claude-usage.mjs';
 
 const HOME = os.homedir();
@@ -64,7 +70,7 @@ const fmtCount = (n) => typeof n !== 'number' ? '—' : n >= 1e8 ? `${(n / 1e8).
 function loadKeyring() {
   if (!fs.existsSync(CFG.keyring)) die(`钥匙池文件不存在：${CFG.keyring}。按 duo-quota SKILL.md 创建（目录 700、文件 600）`);
   const mode = fs.statSync(CFG.keyring).mode & 0o777;
-  if (mode & 0o077) out(`提示：钥匙池文件权限 ${mode.toString(8)}，建议 chmod 600 ${CFG.keyring}`);
+  if (mode & 0o077) JSON_OUT ? process.stderr.write(`提示：钥匙池文件权限 ${mode.toString(8)}，建议 chmod 600 ${CFG.keyring}\n`) : out(`提示：钥匙池文件权限 ${mode.toString(8)}，建议 chmod 600 ${CFG.keyring}`); // --json 时提示走 stderr，保证 stdout 是纯 JSON
   const keys = []; let cur = null;
   for (const raw of fs.readFileSync(CFG.keyring, 'utf8').split(/\r?\n/)) {
     const line = raw.trim();
@@ -303,6 +309,62 @@ const toJson = ({ keys, codex, claude, model, rows, info }) => ({
   sameAccountHints: accountAliases(info),
 });
 
+// ---------- Claude Code 状态栏 ----------
+const CRON_MARK = 'duo-quota: quota-snapshot';
+function statuslineCmd() {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const script = path.join(here, 'statusline.sh');
+  const action = flag('install') ? 'install' : flag('uninstall') ? 'uninstall' : flag('test') ? 'test' : 'info';
+  const cronLine = `3-59/10 * * * * ${script} --refresh >/dev/null 2>&1 # ${CRON_MARK}`; // 避开 :00/:30 整点
+  const cronList = () => { try { return execSync('crontab -l 2>/dev/null', { encoding: 'utf8' }); } catch { return ''; } };
+  const cronWrite = (text) => execSync('crontab -', { input: text });
+  const readSettings = () => { if (!fs.existsSync(CFG.claudeSettings)) die(`${CFG.claudeSettings} 不存在`); try { return JSON.parse(fs.readFileSync(CFG.claudeSettings, 'utf8')); } catch { die('~/.claude/settings.json 不是合法 JSON，不做改动'); } };
+  const writeSettings = (j) => { const tmp = `${CFG.claudeSettings}.tmp-duo-statusline`; fs.writeFileSync(tmp, `${JSON.stringify(j, null, 2)}\n`); fs.renameSync(tmp, CFG.claudeSettings); }; // 只改 statusLine 键，其余原样回写；不打印文件内容
+  const newestTranscript = () => {
+    let best = null; const walk = (dir, depth) => { if (depth > 3) return; let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; } for (const e of ents) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p, depth + 1); else if (e.name.endsWith('.jsonl')) { const m = fs.statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; } } };
+    walk(path.join(HOME, '.claude', 'projects'), 0); return best?.p || null;
+  };
+  if (action === 'test') { // 用本机最新 transcript 拼两份模拟 stdin：含 / 不含 context_window（后者走 transcript 尾部兜底）
+    const tp = newestTranscript(); const cwd = process.cwd();
+    const base = { session_id: tp ? path.basename(tp, '.jsonl') : 'test', transcript_path: tp, cwd, model: { id: 'glm', display_name: 'glm-5.4' }, workspace: { current_dir: cwd, project_dir: cwd }, version: 'test' };
+    const cases = [
+      ['模拟 stdin 含 context_window', { ...base, context_window: { context_window_size: 512000, used_percentage: 23.4, remaining_percentage: 76.6, current_usage: { input_tokens: 2000, cache_creation_input_tokens: 30000, cache_read_input_tokens: 88000, output_tokens: 1200 } }, prompt_cache: { hit_ratio: 0.91 } }],
+      ['模拟 stdin 不含 context_window（transcript 尾部兜底）', base],
+    ];
+    for (const [title, payload] of cases) { out(`--- ${title} ---`); out(execSync(`${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(here, 'statusline.mjs'))}`, { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, COLUMNS: '200' } }).trimEnd()); }
+    return;
+  }
+  if (action === 'info') {
+    const j = readSettings();
+    out(`statusLine：${j.statusLine ? `command=${j.statusLine.command} padding=${j.statusLine.padding ?? 0}${j.statusLine.refreshInterval ? ` refreshInterval=${j.statusLine.refreshInterval}` : ''}` : '未配置（--install 安装）'}`);
+    out(`crontab：${cronList().includes(CRON_MARK) ? '已有每 10 分钟刷快照' : '无（--install --cron 追加）'}`);
+    const snap = process.env.DUO_QUOTA_SNAPSHOT || path.join(HOME, '.config', 'duo', 'quota-snapshot.json');
+    if (fs.existsSync(snap)) { const s = JSON.parse(fs.readFileSync(snap, 'utf8')); out(`快照：${fmtLocal(s.at)}（${Math.round((Date.now() - Date.parse(s.at)) / 60000)} 分钟前，账号 ${s.quota?.accounts?.length ?? '?'} / 钥匙 ${s.quota?.keys?.length ?? '?'}）`); } else out('快照：尚无（状态栏首次运行或 crontab 会生成）');
+    return;
+  }
+  if (action === 'install') {
+    if (!fs.existsSync(script)) die(`缺少 ${script}`);
+    fs.chmodSync(script, 0o755);
+    const j = readSettings(); const prev = j.statusLine;
+    const backup = `${CFG.claudeSettings}.duo-statusline.bak`;
+    if (!fs.existsSync(backup)) { fs.copyFileSync(CFG.claudeSettings, backup); fs.chmodSync(backup, 0o600); } // 只在首次安装前备份一次，不覆盖更早的原始副本
+    j.statusLine = { type: 'command', command: script, padding: 0, refreshInterval: 300 };
+    writeSettings(j);
+    out(`statusLine 已写入 ~/.claude/settings.json：command=${script} padding=0 refreshInterval=300（此前${prev ? `已有 statusLine：command=${prev.command}` : '无 statusLine'}；备份 ${path.basename(backup)}）`);
+    if (flag('cron')) {
+      const list = cronList();
+      if (list.includes(CRON_MARK)) out(`crontab 已有刷快照行，跳过`);
+      else { cronWrite(`${list}${list && !list.endsWith('\n') ? '\n' : ''}${cronLine}\n`); out(`crontab 已追加：${cronLine}`); }
+    } else out(`crontab 未改动（加 --cron 自动追加这一行，每 10 分钟刷快照）：\n  ${cronLine}`);
+    out('Claude Code 会自动重载 settings 并立即运行脚本；状态栏未出现时重启会话（workspace 未信任时状态栏保持空白）。');
+    return;
+  }
+  // uninstall
+  const j = readSettings();
+  if (j.statusLine) { delete j.statusLine; writeSettings(j); out('已从 ~/.claude/settings.json 移除 statusLine'); } else out('statusLine 本就未配置');
+  if (flag('cron')) { const list = cronList(); if (list.includes(CRON_MARK)) { cronWrite(`${list.split('\n').filter((l) => !l.includes(CRON_MARK)).join('\n').replace(/^\n+/, '')}`); out('已从 crontab 移除刷快照行'); } else out('crontab 无刷快照行'); }
+}
+
 // ---------- 命令 ----------
 async function main() {
   if (CMD === 'help' || flag('help')) { out(fs.readFileSync(new URL('./USAGE.txt', import.meta.url), 'utf8')); return; }
@@ -311,7 +373,8 @@ async function main() {
     if (JSON_OUT) out(JSON.stringify(r, null, 2)); else out(renderUsage(r, { top: Number(opt('top')) || 8 }));
     return;
   }
-  if (!['status', 'pick', 'switch', 'probe'].includes(CMD)) die(`未知命令 ${CMD}（status / pick / switch / usage）`);
+  if (CMD === 'statusline') { statuslineCmd(); return; }
+  if (!['status', 'pick', 'switch', 'probe'].includes(CMD)) die(`未知命令 ${CMD}（status / pick / switch / usage / statusline）`);
   const keys = loadKeyring();
   const codex = readCodex();
   const claude = readClaude();

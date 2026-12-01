@@ -2,6 +2,13 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.14.0（2026-12-01）
+
+- `duo-quota` 1.2.0：**Claude Code 状态栏常驻监听（零 token）**——新增 `statusline --install [--cron] | --uninstall [--cron] | --test` 子命令与三件套脚本：`statusline.sh`（入口，定位 nvm 的 node，stdin 透传）→ `statusline.mjs`（渲染一行：模型 · 📁目录 · 上下文条 `ctx ███░░ 26% 135k/512k`（stdin `context_window.*`，老版本读 transcript 尾部兜底，≥60% 黄 ≥85% 红）· 本会话今日输入/输出/请求数与缓存命中 · 全机今日消耗与主线占比 · GLM 账号余量 ⚠⛔（5h → 周 → 月排序，⛔ 带重置时刻）· 在用钥匙 `claude=`/`codex=`（按 env 指纹对钥匙池，只出指纹）· 快照时刻）→ `quota-snapshot.mjs`（快照 = `status --json` + 探测缓存 + 今日 transcript 统计，`~/.config/duo/quota-snapshot.json` 600 原子写，`--max-age` 幂等 + 锁防并发）。刷新双保险：crontab `3-59/10`（避开整点）+ 状态栏发现快照 >10 分钟时后台 detached 拉起一次。安装只写 `statusLine` 键（`padding:0, refreshInterval:300`，首次安装前备份 `settings.json.duo-statusline.bak` 600，其余键原样回写、不打印内容）；`COLUMNS<150` 自动紧凑；渲染 try/catch 兜底保证退出码 0（非 0 Claude Code 会把状态栏置空）。stdin 契约按官方文档核实（`context_window` 顶层对象、`prompt_cache.hit_ratio`、保存 settings 即自动重载）。
+- `duo-quota` 脚本修复：`--json` 模式下钥匙池权限提示改走 stderr（此前混进 stdout，快照 `JSON.parse` 必炸）。
+- SKILL.md 新增「Claude Code 状态栏（常驻监听，零 token）」节（读法、刷新机制、安装改动面）与陷阱 2 条；USAGE.txt 同步；README `duo-quota` 行同步。
+- 来源：snsxny 项目 pc-merchant-trace 主线会话——用户问「主线架构师最费 token，怎么监听余量」，拍板方案 A（状态栏 + 定时快照）。
+
 ## 1.13.0（2026-12-01）
 
 - `duo-quota` 1.1.0：**账号额度全维度**——`quota()` 原样带出 `limits[]` 全部 `type`（团队 max 套餐的 `CREDIT_LIMIT` 额度点带 usage/currentValue/remaining 绝对值、个人 max 的 `TOKENS_LIMIT` 百分比、`TIME_LIMIT` MCP 月度次数），status 按账号一行显示「百分比 + 剩余/配额 + 重置时刻」，≥80% ⚠、≥100% ⛔ 并输出预警（首版只认 TOKENS_LIMIT，漏掉了团队账号周额度点已 140,041/140,000 = 100% 这条真正的计量）；**新增 `usage` 子命令**（`scripts/claude-usage.mjs`）：扫本地 `~/.claude/projects/**/*.jsonl`（含子代理），按 message.id 去重，汇总日 / 模型 / 会话的输入总量、缓存命中率、主线:子代理占比——回答「主线架构师烧了多少」而零远端请求。SKILL.md 新增「监听主线（Claude Code 自身）的消耗」三层口径（账号余量 / 本地 usage / 少烧的架构规则）、实测推断 shell env 钥匙优先于 settings.json env、陷阱 3 条。

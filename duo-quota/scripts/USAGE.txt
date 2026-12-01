@@ -12,6 +12,13 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
       手动切到指定钥匙
   node glm-quota.mjs usage [--days N=1] [--top K=8] [--json]
       Claude Code 主线自身的 token 消耗：扫 ~/.claude/projects/**/*.jsonl（含子代理），按 message.id 去重，按日 / 模型 / 会话汇总；零远端请求
+  node glm-quota.mjs statusline [--install [--cron] | --uninstall [--cron] | --test | （缺省）info]
+      Claude Code 状态栏（零 token）：模型 · 本会话上下文条（stdin context_window）· 本会话/全机今日消耗（快照）· GLM 账号余量 ⚠⛔ · 在用钥匙 claude/codex · 快照时刻
+      --install  写 ~/.claude/settings.json 的 statusLine={type:command, command:<安装副本>/statusline.sh, padding:0, refreshInterval:300}（首次安装前备份 settings.json.duo-statusline.bak）
+      --cron     配合 --install 追加 crontab「3-59/10 * * * * statusline.sh --refresh」（避开整点）；配合 --uninstall 移除
+      --test     用本机最新 transcript 拼两份模拟 stdin 跑一遍渲染（含 / 不含 context_window）
+      三件套：statusline.sh（入口，定位 nvm 的 node，stdin 透传）→ statusline.mjs（渲染）→ quota-snapshot.mjs（快照：status --json + 探测缓存 + 今日 transcript 消耗）
+      快照 ~/.config/duo/quota-snapshot.json（600，原子写）：crontab 每 10 分钟刷；状态栏发现快照 >10 分钟时也会后台拉起一次刷新
 
 核心事实（2026-12-01 实测）：
   - 「5 小时使用上限」按【钥匙】执行，不按账号：同账号下一把触顶、另一把可用 → 逐钥匙探测，不按账号去重
@@ -23,6 +30,8 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
 文件（均在本机用户目录，永不入 git）：
   钥匙池   ~/.config/duo/glm-keys.toml（600）   [[keys]] label / account / token / priority / note
   探测缓存 ~/.config/duo/quota-state.json（600） 只存指纹、状态与重置时刻，不存 token
+  快照     ~/.config/duo/quota-snapshot.json（600） 账号额度 + 在用钥匙指纹 + 今日 transcript 消耗，供状态栏读取；不存 token
+  状态栏   ~/.claude/settings.json 的 statusLine 键（安装前备份 settings.json.duo-statusline.bak，600）
   codex    ~/.codex/config.toml 的 experimental_bearer_token（切换前备份为 config.toml.duo-quota.bak）
   claude   ~/.claude/settings.json env.ANTHROPIC_AUTH_TOKEN 与 ~/.zshrc 的 ANTHROPIC_AUTH_TOKEN 行（备份 *.duo-quota.bak）
 
