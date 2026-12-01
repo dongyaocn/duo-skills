@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.14.2（2026-12-01）
+
+- duo-dispatch 1.4.4 → 1.4.5（经验回灌，pc-merchant-trace 工单01 r2 验收 ACCEPT）：§6 启动模板新增第三条 `--add-dir <报告所在仓>/.scratch`（完成报告落在另一仓时必加，缺了 codex 写报告退而写 `/tmp`，模板说明与 lessons 同步）；lessons 四条——盲写接口脚本简报必给「五条事实」（`--data-urlencode "$@"` 多对 KV 只第一对生效 / 拒绝镜头不用 `curl -f` / bool 不包 `str()` / create 载荷必填资料集合形态 / enum 字符串写入）；编排方镜头修正不得写死 fixture id 而不要求运行时预检（预检放首个造态 UPDATE 之前、正反两路单元实测）；「派工完成即冒烟」实证有效与冒烟反馈文件三段写法（现象 / 原因 / 已实证修法）；报告路径在另一仓时的 add-dir 处置与「报告代落盘」注明。
+- duo-review 1.4.3 → 1.4.4（经验回灌，同源）：§2③ 新增第 3 条「失败谱比对必须连各套件断言总数一起比，总数漂移先查 fixture 消耗是否回补」；lessons 三条——Standards 轴对演练脚本的「阻塞」先核 fixture 归属 / 拒绝路径由哪道闸兜住 / 简报是否点名写死三点，成立即定性 spec 缺陷传导走验收代修不走 reject；失败谱比对连断言总数 + 用额度流水 `before→after` 序列定位消费（回补须用户授权）；纯抽取/迁移类票的源码锚点必然漂移，验收代修重指向并随归档提交。
+
 ## 1.14.1（2026-12-01）
 
 - duo-review 1.4.2 → 1.4.3（经验回灌，pc-merchant-trace 工单01 r1 验收）：零变更重构禁归一业务返回键为无类型占位（占位携带 JSON 类型、审查 grep 新增强转行）；拒绝镜头 40107 先核 `PERMS_ALL` 白名单与 fixture 类型再下「账号无权限」结论；盲写脚本进正式验收前先编排方冒烟（0 快照不占 Rejects）；`mysql -N` 的 `NULL` 字面值与批量 DELETE 前逐表核键列；读 CLAUDE.md / README 类文档前同样 grep 凭据形态只出行号。
