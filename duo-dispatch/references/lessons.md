@@ -80,6 +80,9 @@
 - **简报给 tinker/curl 片段样板时必须附「可照抄且不含 `<?php` 开标签」的 `--execute` 样例，并把「实施方沙箱跑不了的脚本由验收方首跑冒烟」写进 DoD**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 简报§四.2 给了命令形态却没给片段内容样板（工单 Comments 的回读样板无开标签，实施方没看到就按常规 PHP 文件写法加了 `<?php`），沙箱无 php/docker 无法验证 tinker 脚本，交付即死在首段 psysh ParseError / 简报模板固定两句：①「PsySH tinker --execute 只接受裸 PHP 语句（可含 use 导入），禁止 `<?php`/`?>` 标签」+ 一段最小可照抄样例；②DoD 要求报告自检证据列明「tinker 段未实跑、由验收方首跑冒烟」，验收方 T1 首跑即冒烟、红了先手工复现同形态命令。
 - **实施方跑不了的环境里交付大段脚本，简报必须把「可实证的事实」喂到嘴边**（pc-merchant-trace 工单01 r1 实例）/ 沙箱禁 docker / localhost / php，简报只给「照既有脚本结构写两遍式 diff」+ 镜头表，实施方盲写 400 行：批次主表键列猜成 `batch_id`、`NULL` 当真值、快照文件名 capture/compare 不一致、镜头期望码写错，验收 0/47 / 盲写脚本的简报逐项给事实：清理表键列名、`mysql -N` 的 `NULL` 形态、入参形态（如 `extend_info[<key>]`，模板必填键可由 `types` 运行时自取）、权限白名单与 fixture 行类型、上链判定列、每个镜头的实际首败文案。
 - **派工前实证「每个将断言的镜头先打一次看码」，尤其成功路径与拒绝路径的首败点**（同上实例）/ 简报写 `editRecord id=17 → 已上链不可修改`，实证任何账号都是 40107（记录类型 `feeding` 不在 `PERMS_ALL`）；`create.duplicate` 镜头实际首败是「建档字段缺失」而非「批次号已存在」（模板 validate 先于唯一校验）/ 用 fixture 账号逐条真打一遍记码与文案再写期望；不可达的镜头改成可达的等价镜头（自造行 SQL 造态 + 对称还原）并写明原因，不把未实证的期望交给实施方猜。
+- **简报订正条款里编排方自写的派生口径也要回源既有实现**（pc-merchant-trace 工单02 实例，2026-12-02）/ 订正条款自写 `quota.total = remain + consumed`，既有额度页没有 total 字段、删批又不退额度——total 随删批缩水；实施方忠实照做，Standards 轴按「数据源语义未核」判阻塞，责任在编排方，留档移交 03 / 订正条款里每个派生量都回源「既有页面有没有这个值、怎么算的」，没有对照基线的展示量标「展示口径待定」而不写公式。
+- **占位壳 / 最小视图照抄既有页头范式时，逐个属性问「谁来摘掉它」**（同上实例，验收代修 ②）/ 简报给占位壳模板照抄既有页 `<div … v-cloak>`，而布局只在 Vue 挂载后才移除 `v-cloak`；占位壳的 JS 是空 stub 不挂 Vue——HTTP 200、原始 HTML 含内容，页面却整块不可见 / 照抄范式时核运行时前提；占位壳不加 `v-cloak`，或要求 JS 真实挂载 Vue（见 duo-review「前端与视觉验证」同条）。
+- **简报的造数 / 清理口径先对真实行取证**（同上实例 r1 冒烟，编排方自认 4 处）/ 流水 reason 实际形态是「创建批次 」空号、清理过滤漏删（改成 `id > LMAX0` 锚点）、media `file_path` 无前导斜杠撞 open_basedir、`download_url` 动作名大小写——四条全是凭印象写 / 写造数 / 清理条款前对目标表 `SELECT` 一次真实行把形态贴进简报；URL / 路径类字段先真打一次接口看返回值。
 
 ## 验收方代跑命令块
 
@@ -87,6 +90,8 @@
 - **「验收方代跑」命令块照抄该脚本的既有成功跑法，不凭记忆缩写**（pc-merchant-manage 08 / 09 两票连发实例） / 同一个 `staff-service-regression.sh`：08 简报代跑块漏 `ALLOW_NO_BASELINE=1`，09 漏 `RUN=` 前缀（缺省 RUN 是时间戳，拼出的姓名超 30 字符触发 `assert_realname_width`，发业务请求前即 fail）——正确原句就写在 02 简报与 08 验收报告里；两票都做了「自检命令空走」，代跑块却无人核 / 代跑块逐条从既有成功记录（上一票工单 Comments / 报告 / 简报）复制原句，含全部环境变量前缀；无先例时先读脚本头部的变量缺省值（`RUN=${RUN:-…}`）再写。
 - **编排方代跑读数写进反馈/简报时须给可原样执行的命令形态**（test-suite-triage 工单04 r1→r2 实例）/ 反馈里写 `docker exec php-app command -v ffmpeg` → 127，实施方原样抄进手册成「预期输出不可达成」缺陷（`command` 是 shell 内建）/ 代跑读数里的命令先在成功态复制粘贴跑一遍再写进反馈：内建命令经 `sh -c`，管道吞退出码的命令块注明「以随后的校验行为准」，进程名以成功态实测的标题为准。
 - **API 生成的服务端产物不在脚本 cleanup 字面覆盖内时，简报要写明「按 download_url 对称删除」**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 简报§四.5 只写「脚本结束必须 rm 本次生成的文件（按脚本记录的路径）」，实施方据此只清理 tinker 生成文件，T5 经 HTTP 导出接口落盘的 xlsx 无路径记录被留在服务端 exports/ 目录，Standards 轴按简报偏离留档、验收方手工清理三份 / 涉及 API 产出文件的票，清理条款写明「接口返回的 download_url/file_name 也属本次生成，解析后对称删除（含 URL 解码与日期目录）」，或显式声明「接口产物允许残留、由验收方清理」。
+- **代跑挂载清单按 `git diff --name-only <base>..<branch>` 全量生成，不手写**（pc-merchant-trace 工单02 r3 冒烟实例）/ 手写清单漏挂 `Wanlshop.php`（`merchantForbidden()` 文案），主工作区混跑 develop 旧版 → S16 214/1，`a12A文案 actual=You have no permission` 看着像代修回归 / 清单由 diff 命令取、`cp` 后 `md5sum` 对照 worktree 权威版；跑完按同一清单逐一还原（`git checkout -- <path>` + `rm` 新增文件）。
+- **「干净环境」unset 变量时别连带 unset 掉需要账号的套件**（同上实例）/ 代跑脚本 `unset ACCOUNT PASSWORD SHOP_ID` 后 extract-diff 死在登录段 / 干净环境只针对会污染的 `BASE/RUN/SHOP_ID` 类变量；需要账号的套件单独子 shell 喂入 `( export ACCOUNT=… PASSWORD=… SHOP_ID=…; MODE=verify RUN=NN bash tests/x.sh )`（本地测试 fixture 常量可写，生产凭据不可）。
 
 ## 演练脚本与造数
 
@@ -117,6 +122,11 @@
 - **两遍式 diff 脚本的简报硬约束清单**（pc-merchant-trace 工单01 r1 实例）/ 快照分目录（`baseline/` / `verify/`）且 verify 不覆盖 baseline；`normalize` 剔除响应顶层 `time`（`Api::result()` 每响应带 `REQUEST_TIME`）；自增 id 占位携带 JSON 类型；绝对断言先采集完再汇总失败；`trace_enabled` 类开关造态存原值并还原；CJK 参数用 `curl -G --data-urlencode`（`printf %q` + `LC_ALL=C` 会把中文转成 `$'\346…'`）；清理表键列预检门禁 / 这八条直接写进简报「脚本硬约束」节，不要等验收发现。
 - **盲写接口脚本的简报必给「五条事实」，否则首跑五类缺陷一起爆**（pc-merchant-trace 工单01 编排方冒烟实例）/ 盲写版首跑 rc=3 零快照，一次冒烟包住五类缺陷：①`curl -G --data-urlencode "$@"` 传多对 KV 只第一对生效（curl 把后续对当 URL，exit 3 被 `set -e` 静默吞掉）；②匿名/拒绝镜头用 `curl -f`，HTTP 401 的 JSON 体被丢、perm_denied 断言无从取证；③python 取值函数对 bool 输出 `true/false`，断言包了 `str()` 比对 `"True"`；④create 载荷缺「必填资料集合」形态（`required && allow_later!=true` 的 docs 键 + `documents[n][doc_key]/[cert_no]/[files][]`）；⑤enum 列造态裸数字写入 / 简报「脚本硬约束」节把这五条按本项目实际写死：多对 KV 用 `for kv in "$@"` 逐对追加 `-d "$kv"`；拒绝镜头不加 `-f`、按状态码 + JSON 体取证；bool 比对用 `is True`/`json.loads` 后 `==`；create 载荷给一份可复制的真实请求体；enum 一律字符串。
 - **编排方镜头修正不得写死 fixture id 而不要求运行时预检**（同票 r2 Standards 阻塞实例）/ 简报 D 节写「id=17 保留为 perm_denied 镜头」，实施方忠实照抄，被 Standards 轴按「禁止随意构造数据库 ID 参数」判阻塞——责任在编排方的 spec 缺陷传导，走验收代修而非 reject / 简报凡写死 id 的镜头，同时要求「运行时预检（存在性 / 归属店铺 / 状态三元组）不成立即 `exit 1`，且放在首个造态 UPDATE 之前」；预检用精确三元组比对（如 `shop_id|record_type|is_on_chain`），守卫本身要做正反两路单元实测（正确 SHOP_ID rc=0 / 错值 rc=1）。
+- **简报直接给「请求助手模板」并声明 GET 不得带 data 位**（pc-merchant-trace 工单02 r1→r2 冒烟实证）/ 实施方自封装 `request_pair` 的 GET 把 data 位丢弃（×17 处）、`curl -F` 成对数组后的 `--` 分隔没 `shift` 致 `goods_ids` 被 curl 当选项吞掉、`"'"` 拼接在 `$(...)` 内被吃括号 → SyntaxError；三段反馈一次回传，r2 的 10 条脚本侧 FAIL 全消解 / 「脚本硬约束」节给可复制的 `get_pair` / `post_pair` / `curl -F "ids[]=$id"` + `--` 模板；反馈修法给可复制片段而非口头描述（开头声明「不要求照抄，按你的实现落地」）。
+- **fixture 硬编码主键的镜头要「预检 + 变量化」双保险**（同上实例，验收代修 ③；工单01 同病再犯）/ 简报写死批次 13，实施方 b12/b14 四处字面量且无预检，fixture 漂移即 500 / 简报 grep 所有 `id=` 字面，每个配「运行时预检（存在性 / 归属 / 状态三元组）不成立即 `exit 1`，放在首个造态 UPDATE 之前」条款，断言里引用 `${FIXTURE_ID}` 变量不写字面量。
+- **分页缺省契约按「每个参数独立缺省」写，并配两条单参镜头**（同上实例，验收代修 ③）/ r1 修复把「仅传 page」时的 list_rows 夹成 1（两参联合判定后原值透传）/ 契约表写明 page 默认 1、list_rows 默认 20（上限 50 由服务层夹紧）、互相独立；验收加「仅 page → 默认页长」「仅页长 → 第 1 页」两条断言。
+- **非 XHR 请求下 TP index 模块 `error()` 返回 HTML 提示页**（同上实例 a10 SKIP 姿势）/ 裸调期望 JSON 的拒绝镜头拿到「温馨提示」HTML，解析炸 / 期望 JSON 的调用一律带 `X-Requested-With: XMLHttpRequest`；SKIP 条件化姿势见 duo-review「演练脚本与断言」同条。
+- **内联 `trap` 含 `'"'"'` 引号错位会吞掉还原语句**（同上实例）/ 还原语句被 shell 拆坏，fixture 临时置位（trace_enabled / 额度 / 权限 557）残留 / 临时置位的 trap 一律写函数 `restore(){ …; }; trap restore EXIT`，跑后逐项核对称。
 
 ## 实施方与 Codex 沙箱
 
@@ -132,6 +142,7 @@
 - **沙箱禁运行环境 + 盲写交付 = 派工完成即冒烟、报错回传续跑**（同上实例）/ 盲写脚本首跑必挂，直接进正式验收会把 Rejects 烧在「跑不起来」上 / 三源齐备后先跑 `MODE=baseline` 到第 1 个快照落盘；失败则把真实报错原文作为续跑提示回传同一 worktree（追加提交，最多 2 轮，每次结果记工单 Comments「编排方冒烟」），再进 `/duo-review`；简报要把这个闭环写明，让实施方知道目标是「验收方一次跑通」。
 - **「派工完成即冒烟」实证有效，反馈回传按三段写**（同上实例 r1→r2 实证）/ 盲写版冒烟 rc=3 零快照 → 把 5 类首败点作为续跑提示回传同一 worktree → 新版一次跑通 baseline/verify 零差异，Rejects 零消耗；对照组：r1 直接进正式验收的票把 Rejects 烧在「跑不起来」上 / 冒烟反馈文件每条按「现象（真实报错原文）/ 原因（定位到 curl/python/载荷哪一层）/ 已实证修法（编排方在诊断拷贝上跑通的片段）」三段写，开头声明「不要求照抄改法，按你的实现落地」，并要求续跑追加提交、不新建 worktree、不动 Rejects 计数。
 - **完成报告落在另一仓时，启动模板加第三条 `--add-dir`**（同上实例）/ 实施仓是后端仓、报告按工单体系落 App 仓 `.scratch/<feature>/reports/`，§6 模板只有两条 `.git` add-dir → codex 写报告 Read-only 退而写 `/tmp`，验收方只能代落盘 / 多一仓多一条 `--add-dir <报告所在仓>/.scratch`；漏了就以 `/tmp` 产物核对纯增量（无敏感串、无 `.duo-*`）后代落盘，并在工单 Comments 注明「报告代落盘」。
+- **三段反馈回传同一 worktree 的冒烟范式实证有效，Rejects 零消耗**（pc-merchant-trace 工单02 r1→r3，2026-12-02）/ 盲写版 r1 103/92（首败点定性：实现 2 / 脚本 5+1 / 简报口径 4 自认 / 留档 2）→ 三段反馈回传 r2 204/11（脚本 10 + 环境 1，实现零缺陷）→ r3 213/1 → 正式验收 round 1 ACCEPT / 每轮冒烟结果记工单 Comments「编排方冒烟 round N」（定性分实现 / 脚本 / 环境 / 简报口径四类）；r3 后剩余的字符级问题走验收代修而非第 3 轮回传；反馈按「现象（真实报错原文）/ 原因 / 已实证修法」三段写。
 
 ## 环境与部署
 

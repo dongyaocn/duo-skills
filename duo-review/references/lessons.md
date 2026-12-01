@@ -105,6 +105,11 @@
 - **`mysql -N` 零命中输出字面 `NULL` 使 `[ -n ]` 恒真；批量 DELETE 前逐表核键列**（同上实例）/ `GROUP_CONCAT` 零残留返回 `NULL` 字符串，清理段带着它继续拼 `IN (…)`；六表统一 `WHERE batch_id IN` 但批次主表键是 `id` → 1054 → `set -e` 退出 / `scalar()` 对 `^NULL$` 归空或 SQL 侧 `IFNULL`；脚本开头加列名预检门禁（`information_schema.COLUMNS` 按 `TABLE_SCHEMA=DATABASE()`），缺列明确报错而不带猜测进 DELETE。
 - **失败谱比对必须连断言总数一起比；总数漂移先查 fixture 消耗是否回补**（同票 r2 合并后 run-all 实例）/ 合并后 S13 `78/79` vs 基线 `79/80`，失败项同一条、少的一条是条件断言（仅第三个 OTHER 批次创建成功才产出）；额度流水 `before→after` 序列给出铁证：三次 run-all 间店铺额度 8→5→2→0，S13 每跑消费 3 个溯源码不回补、S9 还原跑前值把漂移传递下去；额度闸代码基线≡实施版（Spec 轴核对）→ 非本票回归 / 回归红线比对表加「断言总数」列，总数一变先查造数/额度类 fixture 的消耗-回补对称性，用流水表（而非只看跑前跑后值）定位每一次消费；归因证据（流水 id、条件断言触发条件）写进工单 Comments，并知会「下次 run-all 该套件将从某断言级联失败」；回补额度计数器属改库，须用户授权，验收方不自行回补。
 - **纯抽取/迁移类票的既有源码锚点必然漂移，验收代修重指向并随归档提交**（同票合并后实例）/ 控制器事务体抽到 `MerchantTraceService` 后，S10/S14 三条「静态锚点断言」（grep 控制器源码串）失败：S10 142/144、S14 52/53——不是行为回退，是测试引用的源码位置过期 / 派工前 grep 受影响 anchor 行写进简报「验收方代修清单」；合入后单独一个代修提交重指向新位置（`cc6ec4f0`），Comments 注明 spec 缺陷责任在编排方；合并后 run-all 用「失败谱 + 断言总数」双维度与基线比，锚点类失败与行为类失败分开归因。
+- **SKIP 条件化姿势：以 XHR 头重取同一动作拿 JSON code 再判定**（pc-merchant-trace 工单02 r1 实例，2026-12-02）/ a10 镜头裸调本地无 PDF 引擎的下载动作，TP `error()` 非 XHR 下返回 HTML 提示页，按 JSON 读 code 必炸 / 条件化镜头改「带 XHR 头重取 → 判 code/msg → 前提不满足则 SKIP 并打印原因」，最终 215/0/1 且报告写明 SKIP 原因（本地无 PDF 引擎属环境限制）。
+- **代跑脚本「干净环境」unset 别连带 unset 掉需要账号的套件**（同上实例）/ verify 脚本 `unset ACCOUNT PASSWORD SHOP_ID` 后 extract-diff 死在登录段 / 需账号的套件单独子 shell 喂入 `( export ACCOUNT=… PASSWORD=… SHOP_ID=…; MODE=verify RUN=NN bash tests/x.sh )`；fixture 快检常量经 `eval "$(awk '/^OWNER_UID=/{f=1} /^cleanup\(\)/{f=0} f' tests/pm-staff-rehearsal.sh)"` 进内存不打印。
+- **内联 `trap` 含 `'"'"'` 吞还原语句 → fixture 残留**（同上实例）/ 还原语句被引号错位拆坏，临时置位（trace_enabled / 额度 / 权限 557）没还原 / trap 一律函数式 `restore(){ …; }; trap restore EXIT`，跑后逐项核对称。
+- **挂载实施版文件做冒烟，清单按 `git diff --name-only <base>..<branch>` 全量取**（同上实例 r3）/ 漏挂 `Wanlshop.php` → 403 文案断言假阴性（`You have no permission` 是 develop 旧文案），像代修回归 / 清单由命令生成，`cp` 后 md5 对照 worktree 权威版；还原逐一 `git checkout -- <path>` + `rm` 新增文件（L190 同条纪律）。
+- **curl `-F` 成对数组 + `--` 分隔、`"'"` 拼接两类脚本自伤**（同上实例 r1）/ 自封装助手没 `shift` 掉 `--` 致 `goods_ids` 被 curl 当选项丢弃；`"'"` 拼接在 `$(...)` 内被吃括号 → SyntaxError / 反馈给可复制助手模板（`for kv in "$@"` 逐对追加、`python3 -c … "$arg"` 传参），验收时先按 `bash -n` + 最小夹具冒烟定位到层。
 
 ## 后端框架与数据库
 
@@ -133,6 +138,8 @@
 - **测试脚本用 SQL 改权限时要想到底下的缓存**（plan-043 收官实例）/ 平台按用户把权限码缓存在 Redis（5 分钟），只随服务层的角色 / 权限操作失效；脚本用 SQL 临时授权、撤销都不触发失效——严格鉴权扫描先跑会把缓存焐热，随后的 SQL 授权不生效（素材池 403 的假失败）；脚本先跑则撤销后测试账号残留权限（严格扫描判「不符预期」）/ SQL 授权之后、撤销之后都删掉该用户的缓存键；回归把严格鉴权扫描排在最前；脚本之间这类隐含的时序依赖，用「前后各跑一次对照」来暴露。
 - **MyBatis-Plus 全局 `insert-strategy: ignored`：新加的 NOT NULL 列必须在 service 显式赋值**（hsd_exam 工单03 实例）/ INSERT 语句总是带上全部列，PO 里为 null 的字段显式插入 NULL，数据库默认值救不了——`Column 'locked' cannot be null` / 加列的票逐个核对每个新列的 insert 路径；简报的环境事实要把 `insert-strategy` 与 `update-strategy` 一起写。
 - **PsySH（Laravel tinker）`--execute` 语义：只接受裸 PHP 语句，异常渲染到 stdout**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 带 `<?php` 开标签 → `Psy\Exception\ParseErrorException: PHP Parse error: Syntax error, unexpected '<' on line 1`，退出码 1，且整段堆栈走 **stdout**（stderr 为空）；`use` 导入语句可用；多行片段先落临时文件再 `--execute "$(cat f)"` / 片段一律不带开/闭标签；封装函数写成 `raw="$(…)" || { rc=$?; printf '%s\n' "${raw}" >&2; fail "…(退出码 ${rc})"; }` 再 grep 结果行；输出用 base64 包裹（`ASSERT_JSON=` + base64）避开提示符噪声。
+- **TP5.0 `(clone $query)->count()` 丢 where 绑定 → SQLSTATE 2031**（pc-merchant-trace 工单02 实例，2026-12-02）/ 分页列表先 `count()` 再 `select()` 复用同一 Query 的 clone，count 后绑定参数被清空，select 报 `Invalid parameter number: number of bound variables does not match number of tokens` → 500 / count 与 select 各用闭包构建器重新构建（`function($q) use (…) { return $this->goodsQuery($q, …); }` 交给 `paginate()`），不复用已 count 过的 Query 实例；审查对「clone 同一 Query 做 count + select」逐处过目。
+- **非 XHR 请求下 TP5 index 模块 `error()` 返回 HTML 提示页，XHR 下才 JSON**（同上实例）/ 演练脚本裸调拒绝镜头拿到标题「温馨提示」的 HTML，JSON 解析炸 / 期望 JSON 的调用一律带 `X-Requested-With: XMLHttpRequest`；与 L118「AJAX GET 走 json_encode 分支」是一体两面：XHR 头只给真正期望 JSON 的接口，取 HTML 页时裸 GET。
 
 ## 前端与视觉验证
 
@@ -180,6 +187,7 @@
 - **冷却、倒计时这类「下一次时间」的文案要带日期**（工单08 r3）/ 「24 小时内已经催办过，07:53 之后可以再次催办」，而当时就是 07:53 / 只格式化了时和分 / 跨天的冷却显示完整日期时间。
 - **验证控制台零报错要在页面里挂错误监听再走一遍切换**（工单08 r2）/ 只看浏览器工具的控制台列表，会漏掉路由切换瞬间的异常 / — / 走查前在页面里 `addEventListener` 挂 `error` 与 `unhandledrejection` 计数，走完列表 → 进度页 → 列表、菜单进入、页签互切、去别的页再回来后读计数；刷新会丢监听，要重挂。
 - **浏览器工具的 `sourcePath` / `filePath` 只接受工作区根内的路径**（工单08 r3）/ 把脚本放在任务临时目录里，页面脚本工具报 `not within any of the configured workspace roots` / 工具按工作区根做路径校验 / 临时量测脚本与输出放主仓库的 `.git/` 下（不入库），用完删；填 `sourcePath` 时核对路径，别把别的脚本（如登录注入脚本）的路径填进去。
+- **`v-cloak` 只在 Vue 挂载后移除：占位壳不挂 Vue 则整块不可见**（pc-merchant-trace 工单02 验收代修 ② 实例，2026-12-02）/ 占位壳照抄既有页 `<div class="…" v-cloak>` 范式，但 JS 是空 stub 不 `new Vue`，布局永不摘除 `v-cloak`——HTTP 200、原始 HTML 含全部内容，页面却空白 / HTTP 断言看原始 HTML ≠ 可见；占位壳票也走视觉（playwright 量 `getBoundingClientRect` 得 1180×750 才算挂上）；简报照抄页头范式时逐属性问「谁来摘掉它」。
 
 ## Git、worktree 与合入
 
@@ -229,6 +237,7 @@
 - **主仓库 `git status --short` 默认不列未跟踪文件**（工单08 r1）/ 完成报告、审查原文没入库却看不到 / 未跟踪文件的显示被关掉 / 盘点未入库文件加 `--untracked-files=all`；登记脚本的白名单校验同样带上。
 - **提交信息禁 AI 字样的自检黑名单要把 codex 一并列入**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 提交信息写「附 codex 日志」命中主项目「严禁任何 AI 助手相关字样」红线，amend 一次改为「实施日志」 / 提交前跑 `git log -1 --format=%B | grep -ciE 'claude|anthropic|gpt|copilot|codex|co-authored'` 期望 0；日志文件名 `NN-codex.log` 在文件列表里不可避免，提交信息正文用「实施日志」。
 - **读 CLAUDE.md / README / 配置类文档同样先整文件 grep 凭据形态，只出行号**（pc-merchant-trace 工单01 验收实例，第三次失手）/ 验收子代理读后端仓 `CLAUDE.md` 取工程约定，L78 本地 docker 测试库连接示例含账号口令字面值，整段进入会话输出 / 「文档」也不默认安全：读前 `grep -nE 'password|passwd|-p[A-Za-z0-9]|MYSQL_PASSWORD|token=' <文件>` 只看行号，命中行用 `sed` 区间跳过；简报引用文档段落只给行号范围并标注「跳过 Lxx」。
+- **从 WSL 内再经 `wsl.exe` 内联 `~` / `$VAR=` 赋值失效，`git -C "$VAR"` 静默落到 cwd 的另一个仓**（pc-merchant-trace 工单02 worktree 清理核对实例，2026-12-02）/ Bash 工具本身已在目标发行版（同用户同 HOME），又套一层 `wsl.exe -d X -- bash -c 'WT=~/…; git -C "$WT" …'`——`WT` 为空（实测 `echo "[$X]"` → `[]`），三个 `git -C ""` 全落 cwd 的 app 仓，读数「看似有效实则查错仓」（HEAD 回了 app 仓提交号、分支列表空、`develop...duo/...` unknown）/ Bash 工具已在目标发行版时直接用绝对路径跑，不经 wsl.exe 二次封装；必须经 wsl.exe 时按 L204 写脚本文件 `wsl.exe -d X -- bash /tmp/x.sh`，变量在脚本内赋值；读到「分支不存在 / HEAD 不认识」先 `pwd` + `git rev-parse --show-toplevel` 核到底在哪个仓。
 
 ## 流程与归档
 
@@ -259,4 +268,6 @@
 - **代修的每个提交同样要独立双轴审查，低成本的可选意见合并成一个收尾提交再审一次**（同上实例）/ 第一个代修提交审出 1 条必须修 + 5 条可选，按「有建议就修」会无限发散 / 代修提交照常派两个互不通气的子代理审；阻塞项与低成本可选项（命名、越界小改还原）合并成一个收尾提交，其余留档；收尾提交再审一次，提示里写明收敛规则。
 - **Rejects 满 2 之后继续派的下一轮，把范围写死到「清单之外一律不动」**（用户 2026-11-30 指示；工单27 r3、08 r4）/ 同一张票反复打回后，范围飘是最大的返工来源 / — / 补充说明开头就写「不要再动某文件」「只动这几处」，逐处给文件:行号、改前、改后；本轮实测通过的东西点名让它别再碰。
 - **代为拍板的口径先写进 spec 的裁定节，再写简报**（工单04 派工前）/ 派工前回源核对发现工单原文两处与现状冲突（返回形态、校验规则）/ 拆单时没有对照真实契约 / 先在 spec 的「实现口径裁定」节追加带日期与理由的条目、在工单 Comments 里留一行指向，再写简报；最终报告把代为拍板项逐条列出并给推荐。
+- **编排方冒烟范式实证：三轮冒烟不计 Rejects，正式验收一次过**（pc-merchant-trace 工单02 实例，2026-12-02）/ r1 103/92（首败点定性：实现 2 / 脚本 5+1 / 简报口径 4 自认 / 留档 2）→ 三段反馈回传 r2 204/11（脚本 10 + 环境 1，实现零缺陷）→ r3 213/1 → 正式验收 round 1 ACCEPT，Rejects 0 消耗；r3 后剩余的字符级问题走验收代修 ①②③ 三个提交 / 每轮冒烟记工单 Comments「编排方冒烟 round N」并附日志路径（`logs/` 已 gitignore，计数写进 Comments 才可追）；代修后合并前再跑一次全量并以「失败谱 + 断言总数」双维度对基线。
+- **简报自写口径导致的 Standards 阻塞按「编排方简报缺陷传导」留档移交，不 reject**（同上实例）/ Spec 阻塞 0 / Standards 阻塞 2，均为编排方简报缺陷（quota.total 自写公式、fixture 13 无预检） / 责任归属写进 ACCEPT 小节与报告，口径类移交目标票由其简报定死，不留给实施方猜；可表达式级代修的（加预检、变量化）当代修提交并记 Comments，与 L237 代修尺度一致。
 
