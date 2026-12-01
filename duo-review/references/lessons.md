@@ -41,6 +41,9 @@
 - **审查子代理会把检索式原样写进报告，可能夹带生产连接串**（工单29 r2）/ Standards 审查报告里「脚本硬编码生产地址/凭据：无」一行把自己的检索式（生产主机、库账号、库口令）原样贴了出来；编排方把审查原文提交进了主仓库，推前敏感串扫描才拦到，打码后中间提交的历史里仍留一份 / 子代理从项目说明里读到生产连接串后当作检索字面量；编排方入库前没有扫审查原文 / 给审查子代理的提示里写明「报告里引用检索式时用占位说法，不要出现生产地址、账号、口令的字面值」；每票验收通过的提交前，对该票的审查原文跑一遍推送前的敏感串扫描，不要攒到推送前。
 - **增量很小的末轮可由编排方逐行核对代替双子代理重审，但要在裁决里写明**（工单24 r4、27 r3、08 r4）/ 末轮增量只有几行测试或两个文件，再开两个独立子代理成本高、收益低 / 双轴审查的质量来自独立上下文，而全量 diff 上一轮已经审过 / 前提：上一轮对全量 diff 的两轴审查没有阻塞；本轮编排方逐行回源核对增量与打回要求一一对应；证据文件与验收记录写明「第 N 轮增量（+x / −y）由编排方逐行回源核对代替子代理重审」。
 - **审查原文里引用的行号要抽查**（工单27 r2）/ 两份审查原文各有一两处行号与实际差一到几行（另一例：权限测试的端点数断言写成第 72 行，实际在 73 行）/ 审查员按检索输出的邻近行估算 / 审查原文入库前抽 3～5 处行号回源核对，差得远的订正或在证据里注明；给审查员的提示里要求「行号以 `grep -n` 的实际输出为准」。
+- **零变更重构的响应 diff 禁止把业务返回键归一成无类型占位**（pc-merchant-trace 工单01 r1 实例）/ 实施方服务层 `return (int)$result;` 把 `record_id` 从 PDO `lastInsertId` 的字符串变成整数（基线 `"968"` → 实施 `969`），diff 脚本又把 `record_id` 归一为 `<id>`，类型变更被工具掩盖成假通过 / 自增 id 占位携带 JSON 类型（`<id:string>` / `<id:int>`）；双轴审查对新增行 `grep -E '^\+.*\((int|string|float|bool)\)'` 逐处核对是否触碰基线返回值，零变更票里服务层不得新增任何强转。
+- **拒绝镜头得 40107 而非预期业务拒绝，先核权限白名单与 fixture 类型，再下「账号无权限」结论**（同上实例）/ 验收方把 id=17（`feeding` 旧类型）的 editRecord 40107 误诊为「店主无编辑/删除权限」并建议换账号或授权；实际 `merchant/Base.php` 的 `PERMS_ALL` 只含六类 `trace.record.<type>`、店主本就是全集，任何账号对该记录都到不了「已上链」判断 / 诊断或设计拒绝镜头前先读 `checkPerm` 的权限点来源（店主=白名单全集 / 员工=permissions JSON），fixture 行的类型必须在白名单内；不可达的 fixture 改用脚本自造行做 SQL 造态（`is_on_chain=1`）+ 对称还原，不动 fixture 权限。
+
 ## 演练脚本与断言
 
 - **worktree 缺 node_modules 时 codex 自述「测试通过」是假的**（sm-weekly-slot-rework 工单02 实例）/ git worktree 不含 ignored 目录，node 依赖项目的新 worktree 无 node_modules——WSL 内 sqlite3 等原生模块跨 /mnt/e symlink 解析 `Cannot find module 'bindings'` 失败，测试以退出码 0 崩溃结束（尾部对象 dump+Node 版本号是信号），codex 仍自述「全部通过」 / 验收实跑先确认依赖可用：主仓有依赖时用 **Windows 侧 cp 挂载法**（备份主仓同名文件→从 worktree cat 覆盖→Windows node 跑→还原，不碰 index）；「尾部不是预期断言输出」即当红灯追，不信退出码。
@@ -97,6 +100,8 @@
 - **页面量测用脚本，不靠肉眼**（plan-044-eval-wiring 工单08 r3、r4）/ 列宽是否溢出、哪一格折行、按钮是否同一行，看截图说不清数字 / — / 量测脚本一次取齐：每列表头宽度与合计、表体 `scrollWidth` / `clientWidth`、每格的 `scrollWidth` 与 `clientWidth`、名称与标签两个元素的矩形、各按钮的 `getBoundingClientRect().top`；行数别用 Range 的矩形数硬算（inline-flex 按钮的盒与内部文字 top 不同，会被算成两行）。
 - **实施交付脚本首跑 exit 1 + 日志 0 字节（`raw="$(…)"` + `set -e`）→ 手工以同形态命令复现首段调用，不猜**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 两轴静态审查都评「脚本结构没问题」，实跑却静默死：PsySH 把 ParseError 渲染到 stdout，被命令替换吞掉后 `set -e` 直接退出，trap 清理掉临时现场，日志 0 字节、无任何报错 / 把首段的 `x="$(cmd)"` 还原为直接执行 `cmd` 看完整 stdout（本次抓到 605 字节 `ParseErrorException`）；探针副本去掉 7 行 `<?php` 后端到端全绿，确认唯一缺陷；「7 处同形态机械删除 + 1 处失败诊断」符合代修三要件，走验收代修而非打回，代修提交再过两轴。
 - **双轴静态审查抓不到运行期语义缺陷（解释器对片段的解析规则、shell 与命令替换的交互），③ 实跑不可被审查替代**（同上）/ psysh `--execute` 不接受 `<?php`、bash 命令替换在 `set -e` 下吞 stdout 后静默退出，都是「读 diff 看不出、一跑就露」；两轴各自 0 阻塞的结论成立但不够 / 四步缺一不可；审查 brief 加一句「列出你认为需要实跑才能确认的点」，让审查方把运行期疑点显式交给③。
+- **盲写脚本进正式验收前先由编排方冒烟，0 快照不占 Rejects**（pc-merchant-trace 工单01 r1 实例）/ 实施沙箱禁 docker / localhost / php，400 行两遍式 diff 脚本零运行交付；编排方直接进正式验收，首败 1054（`trace_product_batch` 无 `batch_id` 列）、0/47 快照，一轮 Reject 烧在「脚本跑不起来」而非业务缺陷 / 派工三源齐备即跑 `MODE=baseline` 到第 1 个快照落盘，报错原文回传同一 worktree 续跑（最多 2 轮，记 Comments 不计 Rejects），能出快照后才进正式验收；正式验收里仍 0 快照直接 REJECT。
+- **`mysql -N` 零命中输出字面 `NULL` 使 `[ -n ]` 恒真；批量 DELETE 前逐表核键列**（同上实例）/ `GROUP_CONCAT` 零残留返回 `NULL` 字符串，清理段带着它继续拼 `IN (…)`；六表统一 `WHERE batch_id IN` 但批次主表键是 `id` → 1054 → `set -e` 退出 / `scalar()` 对 `^NULL$` 归空或 SQL 侧 `IFNULL`；脚本开头加列名预检门禁（`information_schema.COLUMNS` 按 `TABLE_SCHEMA=DATABASE()`），缺列明确报错而不带猜测进 DELETE。
 
 ## 后端框架与数据库
 
@@ -125,7 +130,6 @@
 - **测试脚本用 SQL 改权限时要想到底下的缓存**（plan-043 收官实例）/ 平台按用户把权限码缓存在 Redis（5 分钟），只随服务层的角色 / 权限操作失效；脚本用 SQL 临时授权、撤销都不触发失效——严格鉴权扫描先跑会把缓存焐热，随后的 SQL 授权不生效（素材池 403 的假失败）；脚本先跑则撤销后测试账号残留权限（严格扫描判「不符预期」）/ SQL 授权之后、撤销之后都删掉该用户的缓存键；回归把严格鉴权扫描排在最前；脚本之间这类隐含的时序依赖，用「前后各跑一次对照」来暴露。
 - **MyBatis-Plus 全局 `insert-strategy: ignored`：新加的 NOT NULL 列必须在 service 显式赋值**（hsd_exam 工单03 实例）/ INSERT 语句总是带上全部列，PO 里为 null 的字段显式插入 NULL，数据库默认值救不了——`Column 'locked' cannot be null` / 加列的票逐个核对每个新列的 insert 路径；简报的环境事实要把 `insert-strategy` 与 `update-strategy` 一起写。
 - **PsySH（Laravel tinker）`--execute` 语义：只接受裸 PHP 语句，异常渲染到 stdout**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 带 `<?php` 开标签 → `Psy\Exception\ParseErrorException: PHP Parse error: Syntax error, unexpected '<' on line 1`，退出码 1，且整段堆栈走 **stdout**（stderr 为空）；`use` 导入语句可用；多行片段先落临时文件再 `--execute "$(cat f)"` / 片段一律不带开/闭标签；封装函数写成 `raw="$(…)" || { rc=$?; printf '%s\n' "${raw}" >&2; fail "…(退出码 ${rc})"; }` 再 grep 结果行；输出用 base64 包裹（`ASSERT_JSON=` + base64）避开提示符噪声。
-
 
 ## 前端与视觉验证
 
@@ -174,7 +178,6 @@
 - **验证控制台零报错要在页面里挂错误监听再走一遍切换**（工单08 r2）/ 只看浏览器工具的控制台列表，会漏掉路由切换瞬间的异常 / — / 走查前在页面里 `addEventListener` 挂 `error` 与 `unhandledrejection` 计数，走完列表 → 进度页 → 列表、菜单进入、页签互切、去别的页再回来后读计数；刷新会丢监听，要重挂。
 - **浏览器工具的 `sourcePath` / `filePath` 只接受工作区根内的路径**（工单08 r3）/ 把脚本放在任务临时目录里，页面脚本工具报 `not within any of the configured workspace roots` / 工具按工作区根做路径校验 / 临时量测脚本与输出放主仓库的 `.git/` 下（不入库），用完删；填 `sourcePath` 时核对路径，别把别的脚本（如登录注入脚本）的路径填进去。
 
-
 ## Git、worktree 与合入
 
 - **并行组合入协议**：同组并行票按依赖序逐票 ff 合入；后票 merge-base 被前票合入推走、ff-only 失败时，执行**受控 rebase**——在实施 worktree 内 `git rebase <主分支>` 逐冲突解决（只取双方意图的并集，不改业务语义），复跑该票关键断言全绿后重走第 5 步合入；冲突涉及业务语义取舍或 rebase 超过 5 个文件时停下请示用户。rebase 仅限编排方为合入执行，不违反对实施方的禁令。
@@ -222,6 +225,8 @@
 - **模型服务的两种 429 要分清**（plan-044，2026-12-01）/ ① 两路 codex 加一个子代理同时跑，约 7 分钟后两路 codex 一起 `exceeded retry limit, last status: 429`、退出码 1、无提交；② 子代理报「您已达到每周/每月使用上限，限额将在某时重置」/ ① 短时并发限流 ② 账号级用量上限 / ① 先用一句话探针确认服务可用，再换日志名重试同一轮（`b`、`r2b`），半成品保留并在现场简报末尾加「续做说明」；被打断的轮次不计 Rejects，中断写进证据；此后并发 2 路 codex、不叠加子代理。② 重试无用，调研改内联；双轴审查的子代理起不来时按人工双轴处理并在裁决摘要写明。
 - **主仓库 `git status --short` 默认不列未跟踪文件**（工单08 r1）/ 完成报告、审查原文没入库却看不到 / 未跟踪文件的显示被关掉 / 盘点未入库文件加 `--untracked-files=all`；登记脚本的白名单校验同样带上。
 - **提交信息禁 AI 字样的自检黑名单要把 codex 一并列入**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 提交信息写「附 codex 日志」命中主项目「严禁任何 AI 助手相关字样」红线，amend 一次改为「实施日志」 / 提交前跑 `git log -1 --format=%B | grep -ciE 'claude|anthropic|gpt|copilot|codex|co-authored'` 期望 0；日志文件名 `NN-codex.log` 在文件列表里不可避免，提交信息正文用「实施日志」。
+- **读 CLAUDE.md / README / 配置类文档同样先整文件 grep 凭据形态，只出行号**（pc-merchant-trace 工单01 验收实例，第三次失手）/ 验收子代理读后端仓 `CLAUDE.md` 取工程约定，L78 本地 docker 测试库连接示例含账号口令字面值，整段进入会话输出 / 「文档」也不默认安全：读前 `grep -nE 'password|passwd|-p[A-Za-z0-9]|MYSQL_PASSWORD|token=' <文件>` 只看行号，命中行用 `sed` 区间跳过；简报引用文档段落只给行号范围并标注「跳过 Lxx」。
+
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。

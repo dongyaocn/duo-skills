@@ -2,7 +2,7 @@
 name: duo-dispatch
 description: 接收工单号并把 ready-for-agent 工单派给 codex 实施；含历史 reject 反馈时自动携反馈重派同一分支与 worktree
 metadata:
-  version: "1.4.3"
+  version: "1.4.4"
 ---
 
 # 派工给 Codex 实施（duo-dispatch）
@@ -144,6 +144,8 @@ wsl.exe -d Ubuntu-26.04 -- bash -c '. ~/.nvm/nvm.sh && cd ~/duo-worktrees/<仓�
 三项齐备才可进入验收；缺任何一项都视为未完成。退出码、last-message 中的自述成功、“报告说已完成”，都不能单独作为完成依据。
 
 **三源核对的读取规范**：last-message 直接读（≤1KB）；分支改动用 `git diff --stat`，需要细看再 `git log --format=%s -n 5`；报告四要素用 `grep -c` 逐项计数；codex 日志只在 last-message 缺失时 `tail -n 30`，不得为确认完成而整读。
+
+**盲写交付冒烟门禁（2026-12-01 实例）**：交付物含实施方沙箱无法执行的脚本（禁 docker / localhost / 解释器）时，三源齐备后**先原样跑到第 1 个产物落盘**（如两遍式 diff 的 `MODE=baseline` 到首个快照）；首败则把真实报错原文作为续跑提示回传同一 worktree（「继续执行 .duo-brief.md：编排方冒烟报错如下 <原文>，修复后按 DoD 追加提交」，禁止 amend），最多 2 轮，每次结果记工单 Comments「编排方冒烟」不计 Rejects；能出产物后才进 `/duo-review`。
 
 **已知环境故障（2026-11-24 实例，连续两轮复现）**：codex exec 退出阶段写 `-o` last-message 文件报 `No such file or directory`（疑似实施方按 DoD「.duo-* 不入库」清理 untracked 文件所致），任务以退出码 1 结束但实施完备。处置：`-o` 文件缺失而其余两项齐备时，**以日志文件末尾 stdout 中的 codex 最终完成自述作为 last-message 等价证据**（日志裸重定向含全部输出），在验收归档中如实注明该现场备注；不得仅因 `-o` 缺失判未完成，也不得据此忽略其余两项的实质核验。
 

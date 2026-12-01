@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.14.1（2026-12-01）
+
+- duo-review 1.4.2 → 1.4.3（经验回灌，pc-merchant-trace 工单01 r1 验收）：零变更重构禁归一业务返回键为无类型占位（占位携带 JSON 类型、审查 grep 新增强转行）；拒绝镜头 40107 先核 `PERMS_ALL` 白名单与 fixture 类型再下「账号无权限」结论；盲写脚本进正式验收前先编排方冒烟（0 快照不占 Rejects）；`mysql -N` 的 `NULL` 字面值与批量 DELETE 前逐表核键列；读 CLAUDE.md / README 类文档前同样 grep 凭据形态只出行号。
+- duo-dispatch 1.4.3 → 1.4.4（经验回灌，同源）：§7 新增「盲写交付冒烟门禁」（三源齐备先跑到第 1 个产物落盘，首败报错原文回传续跑最多 2 轮）；简报对盲写脚本逐项给可实证事实（键列名 / `NULL` 形态 / 入参形态 / 权限白名单 / 上链判定列 / 各镜头实际首败文案）；派工前用 fixture 账号把每个镜头先打一遍看码；两遍式 diff 脚本八条硬约束清单。
+
 ## 1.14.0（2026-12-01）
 
 - `duo-quota` 1.2.0：**Claude Code 状态栏常驻监听（零 token）**——新增 `statusline --install [--cron] | --uninstall [--cron] | --test` 子命令与三件套脚本：`statusline.sh`（入口，定位 nvm 的 node，stdin 透传）→ `statusline.mjs`（渲染一行：模型 · 📁目录 · 上下文条 `ctx ███░░ 26% 135k/512k`（stdin `context_window.*`，老版本读 transcript 尾部兜底，≥60% 黄 ≥85% 红）· 本会话今日输入/输出/请求数与缓存命中 · 全机今日消耗与主线占比 · GLM 账号余量 ⚠⛔（5h → 周 → 月排序，⛔ 带重置时刻）· 在用钥匙 `claude=`/`codex=`（按 env 指纹对钥匙池，只出指纹）· 快照时刻）→ `quota-snapshot.mjs`（快照 = `status --json` + 探测缓存 + 今日 transcript 统计，`~/.config/duo/quota-snapshot.json` 600 原子写，`--max-age` 幂等 + 锁防并发）。刷新双保险：crontab `3-59/10`（避开整点）+ 状态栏发现快照 >10 分钟时后台 detached 拉起一次。安装只写 `statusLine` 键（`padding:0, refreshInterval:300`，首次安装前备份 `settings.json.duo-statusline.bak` 600，其余键原样回写、不打印内容）；`COLUMNS<150` 自动紧凑；渲染 try/catch 兜底保证退出码 0（非 0 Claude Code 会把状态栏置空）。stdin 契约按官方文档核实（`context_window` 顶层对象、`prompt_cache.hit_ratio`、保存 settings 即自动重载）。
