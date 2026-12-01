@@ -2,6 +2,13 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.10.2（2026-12-01）
+
+- **duo-review 1.4.1 → 1.4.2**：`references/lessons.md` 回灌 6 条（hsd-xinhuo 项目 feature `achi-wages-export-idcard` 工单01 验收）——「演练脚本与断言」2 条（首跑 exit 1 + 0 字节日志手工同形态复现、静态审查抓不到运行期语义缺陷）；「后端框架与数据库」1 条（PsySH `--execute` 只接受裸语句且异常走 stdout）；「Git、worktree 与合入」2 条（子模块指针漂移先列区间再登记、worktree 未挂载用 cp 挂载 + md5 等价取证）；「环境与工具」1 条（提交信息 AI 字样黑名单含 codex）。
+- **duo-dispatch 1.4.1 → 1.4.2**：`references/lessons.md` 回灌 2 条——「简报内容与契约」：tinker 片段样板须可照抄且无 `<?php`、验收方首跑冒烟写进 DoD；「验收方代跑命令块」：API 生成的服务端产物清理条款写明按 download_url 对称删除。
+- 本版仅回灌经验，无流程变更；两份 SKILL.md 除 version 行外未改。
+- 来源：hsd-xinhuo 项目 feature `achi-wages-export-idcard` 工单01（绩效工资导出已审核月身份证为空修复）验收 round 1 ACCEPT。
+
 ## 1.10.1（2026-12-01）
 
 plan-044-eval-wiring 工单 08（研判批次列表、发起研判、进度催办，四轮）、27、29、10 与派工登记环节的验收经验回灌。
