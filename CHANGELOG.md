@@ -2,6 +2,12 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.12.0（2026-12-01）
+
+- **新增 `duo-quota` 1.0.0**：GLM Coding Plan 多钥匙额度池 skill——`status --probe` 逐钥匙活体探测（对 codex 实际端点发极小请求，重置时刻取自 429 响应体，区分「5 小时」与「每周/每月」触顶）、`pick --apply` 按优先级自动把 codex 切到首个可用钥匙（当前钥匙可用则沿用，备份 `config.toml.duo-quota.bak`）、`switch --to` 手动切换、全部不可用退出码 2 并给出最早重置时刻与一次性定时参数；钥匙池 `~/.config/duo/glm-keys.toml`（600）永不入 git，输出只含 sha256 前 8 位指纹。实测固化事实：5 小时 / 每周使用上限按【钥匙】计（同账号下一把触顶、另一把可用），额度接口百分比为账号级另一口径不可当可用依据，用量接口按账号聚合可用于校验标签归属。
+- `duo-dispatch` 1.4.3：§6 启动前新增「额度预检」（`pick --apply`，退出码 2 排定时重试）；「故障与边界」新增「启动即 429（上游额度）」处置（日志改名留档、切钥匙后同一 worktree 重启或续跑、Comments 记录不计 Rejects）；lessons 新增「codex 启动即 429 ≠ 账号额度耗尽，上限按钥匙计」（pc-merchant-trace 工单01 四次 429 实例）。
+- README 技能表增 `duo-quota` 行（18 件套）。
+
 ## 1.11.0（2026-12-01）
 
 - **新增 `duo-debug` 1.0.0**：线上报障与缺陷的结构化诊断 skill——复现→三面取证（页面/接口/日志，三面必须对上）→根因定位到行（缺列跑全量门禁、常驻进程查连接寿命与加载时机、渲染类先看数据形态）→分级一次拍板（A 热修直接改 / B 入票 `/duo-intake` / C 只留档）→修复（守卫 + 源头、优雅重载、同类全仓审计）→验证（进程级 ≠ 功能级，汇报分开说）→脱敏档案 + pitfalls 回灌。铁律：生产只读取证、生产动作逐项会话内授权、不在一个问题上卡死。

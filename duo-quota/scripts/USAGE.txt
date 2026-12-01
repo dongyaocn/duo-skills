@@ -1,0 +1,25 @@
+duo-quota —— GLM Coding Plan 多钥匙额度池
+
+用法：
+  node glm-quota.mjs status [--probe] [--no-usage] [--model M] [--json]
+      逐钥匙列出：优先级 / 账号标签 / 在用端 / 档位 / token 窗口(账号级) / 24h 用量(账号级)；--probe 追加活体探测（按钥匙，对 codex 实际端点发极小请求）
+  node glm-quota.mjs probe [--refresh] [--model M] [--json]
+      等价 status --probe；--refresh 忽略「已触顶未重置」缓存重新探测
+  node glm-quota.mjs pick [--apply] [--tool codex|claude] [--model M] [--refresh] [--json]
+      逐钥匙活体探测，选中可用钥匙（codex 当前钥匙仍可用则沿用，否则按优先级取首个可用）；--apply 切换 codex 配置（或 --tool claude 写 settings.json/.zshrc，重启会话生效）
+      全部不可用 → 退出码 2，打印最早重置时间与建议的一次性定时参数
+  node glm-quota.mjs switch --to <label> [--tool codex|claude] [--json]
+      手动切到指定钥匙
+
+核心事实（2026-12-01 实测）：
+  - 「5 小时使用上限」按【钥匙】计，不按账号：同账号下一把触顶、另一把可用 → 逐钥匙探测，不按账号去重
+  - quota/limit 的 token 百分比是账号级另一口径，不能当作"这把钥匙还能不能用"的依据；活体探测是唯一事实源，重置时刻只在 429 响应体里
+  - 用量接口按账号聚合：两把钥匙 24h 用量完全一致 ⇒ 同一账号（status 据此提示标签错配）
+
+文件（均在本机用户目录，永不入 git）：
+  钥匙池   ~/.config/duo/glm-keys.toml（600）   [[keys]] label / account / token / priority / note
+  探测缓存 ~/.config/duo/quota-state.json（600） 只存指纹、状态与重置时刻，不存 token
+  codex    ~/.codex/config.toml 的 experimental_bearer_token（切换前备份为 config.toml.duo-quota.bak）
+  claude   ~/.claude/settings.json env.ANTHROPIC_AUTH_TOKEN 与 ~/.zshrc 的 ANTHROPIC_AUTH_TOKEN 行（备份 *.duo-quota.bak）
+
+退出码：0 成功 / 1 配置或文件错误 / 2 无可用钥匙

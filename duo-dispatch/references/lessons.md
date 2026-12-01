@@ -122,6 +122,7 @@
 - **沙箱 workaround 被提交进分支，模块级测试配置打红全模块既有用例**（plan-043-eval-backend/06 r1 实例）/ 沙箱 JDK 23 下 Mockito inline 无法 self-attach，实施方把 `mock-maker-subclass` 写进 `src/test/resources/mockito-extensions` 并提交——静态 mock 只有 inline 支持，5 个用 mockStatic 的既有测试类 40 个用例由绿变红，报告还称「无害」/ 简报禁区点名「不得新增模块级测试配置（mockito-extensions、surefire 全局参数等）」，并写明沙箱 workaround 的合法放置位置（实施方自己的 `/tmp` 副本）；验收把 `src/test/resources` 下的新增文件一律按「全局影响」审，并跑模块内用 mockStatic / mock final 的测试类做基线对照。
 - **实施方跑不了的脚本，离线自检三件套写进 DoD**（plan-043-eval-backend/08 r1 实例）/ 沙箱连不了服务，脚本零运行交付，首跑第二步就死在不存在的 `Decimal.to_plain_string`、布尔传给 `Integer` 字段这类一跑就露的错上，七处缺陷打回一轮 / DoD 写死三条离线自检并在报告附输出：`python3 -W error -m py_compile`；`runpy.run_path(脚本, run_name='not_main')` 求值顶层（常量、正则、f-string 立刻暴露）；请求体 DTO 与后端字段逐个对照类型（布尔 / 整数 / 字符串、嵌套路径）。
 - **codex 被 429 限流中断的续跑做法**（工单03 实例）/ 见 duo-review「环境与工具」同条：原 worktree、原分支续跑，提示词说明中断事实并要求接着未提交改动继续；不新建 worktree、不改工单状态与 Rejects 计数。
+- **codex 启动即 429 ≠ 账号额度耗尽，上限按钥匙计**（pc-merchant-trace 工单01 实例，2026-12-01 连续四次启动 429）/ 额度接口显示 5 小时窗口仅用 8% 却仍 429——服务端「5 小时使用上限」按【钥匙】计、与接口百分比不是同一口径（另有按周的「每周/每月使用上限」）；同账号下两把钥匙可以一把触顶、另一把可用，而用量接口按账号聚合所以百分比看起来一样；钥匙池 `account` 标签按需求方口述填写也会错（口述的两把"团队"钥匙实测不在同一账号）/ 派工前跑 `duo-quota pick --apply` 逐钥匙活体探测（对 codex 实际端点发极小请求，重置时刻只在 429 响应体里）并自动切到可用钥匙；不按账号去重探测，不以额度百分比当可用依据；启动 45 秒后核验「真实二进制进程在 + 日志在增长 + `grep -c "Too Many Requests"` 为 0」，日志里裸露的数字 429 多半是 `cat -n` 转储的行号。
 
 ## 环境与部署
 

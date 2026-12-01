@@ -2,7 +2,7 @@
 name: duo-dispatch
 description: 接收工单号并把 ready-for-agent 工单派给 codex 实施；含历史 reject 反馈时自动携反馈重派同一分支与 worktree
 metadata:
-  version: "1.4.2"
+  version: "1.4.3"
 ---
 
 # 派工给 Codex 实施（duo-dispatch）
@@ -96,6 +96,8 @@ wsl.exe -d Ubuntu-26.04 -- bash -c 'cp <主仓库WSL路径>/.scratch/<feature>/b
 
 启动前读「实施方与 Codex 沙箱」节。
 
+**额度预检（启动前必做）**：上游 GLM 钥匙的「5 小时 / 每周使用上限」按【钥匙】计，codex 所配钥匙触顶时启动即 429 退出，而额度接口的百分比是另一口径不能当依据。执行 `node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs pick --apply`：逐钥匙活体探测并自动把 codex 切到首个可用钥匙（当前钥匙可用则不动，输出只含指纹不含 token）。退出码 0 才继续启动；退出码 2 = 全部钥匙不可用，按其打印的最早重置时刻用一次性定时（非 :00/:30）重试，期间保留 claimed / 日志 / 现场，不伪造进度。详见 duo-quota。
+
 先创建日志文件；首次派工用 `.scratch/<feature>/logs/NN-codex.log` 与 `.duo-last-message.txt`，重派用 `NN-codex-r<M+1>.log` 与 `.duo-last-message-r<M+1>.txt` 区分历史现场。再按工单 01 定案契约原样使用以下模板；`<worktree>`、`<last-message文件>`、`<指令>`、`<日志>` 按本次派工替换：
 
 ```bash
@@ -148,6 +150,7 @@ wsl.exe -d Ubuntu-26.04 -- bash -c '. ~/.nvm/nvm.sh && cd ~/duo-worktrees/<仓�
 ## 故障与边界
 
 - **启动失败**：保留工单 claimed、日志与已建现场，报告失败点、命令、日志路径和可见错误；停在该步，不伪造完成报告。
+- **启动即 429（上游额度）**：日志出现 `exceeded retry limit, last status: 429` 且首条请求即失败 = codex 所配钥匙触顶，不是实施失败。处置：日志改名 `NN-codex-attempt<N>-429.log` 留档 → `duo-quota pick --apply` 切钥匙 → **同一 worktree、同一分支**重新启动（提示词不变；worktree 已有半成品改动时改用续跑口径「继续执行 .duo-brief.md，先 git status 查看已有改动，接着未提交改动继续完成并按 DoD 提交」）；全部钥匙不可用时按最早重置时刻排一次性定时重试。每次尝试时刻与根因记进工单 Comments，不改 Status、不计 Rejects。
 - **重派现场缺失或不洁**：保留工单 `ready-for-agent` 与 Rejects 计数，保留分支、worktree、历史简报与日志；报告缺失/冲突项，不重建现场、不删除历史反馈。
 - **超时**：按约定停止等待并报告超时、已流逝时长、日志/last-message/diff/报告当前状态；不猜测成功，不删除现场，等人工裁决。
 - **空 diff**：报告三源核对结果与 last-message 摘要，判定未完成；不补写报告、不改动实施产物、不进入验收。

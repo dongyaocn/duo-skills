@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+/**
+ * duo-quota —— GLM Coding Plan 多钥匙额度池
+ *
+ *   status  [--probe] [--per-key] [--json]   各钥匙：档位 / token 窗口 / 24h 用量 / 活体探测（--probe 才打真实请求）
+ *   probe   [--refresh] [--json]             等价 status --probe；--refresh 忽略「已触顶未重置」缓存
+ *   pick    [--apply] [--tool codex|claude] [--model M] [--refresh] [--json]
+ *                                          按优先级逐钥匙活体探测，选中首个可用钥匙（codex 当前钥匙仍可用则沿用）；
+ *                                          --apply 切换 codex 配置（--tool claude 改 settings.json/.zshrc，重启会话生效，须用户明确要求）
+ *                                          全部不可用：退出码 2，并打印最早重置时间与建议的一次性定时参数
+ *   switch  --to <label> [--tool codex|claude]   手动切到指定钥匙
+ *
+ * 铁律：token 值永不输出（只输出 sha256 前 8 位指纹）；token 只存在于钥匙池文件与目标配置文件。
+ *
+ * 事实依据（2026-12-01 实测，4 把钥匙 / 2 个账号）：
+ * - 服务端的「5 小时使用上限」按【钥匙】计：同账号下一把触顶、另一把可用——所以逐钥匙探测，不按账号去重。
+ *   另有按周的「本周使用上限」（实测重置时间在 5 天后），同样按钥匙计。
+ * - quota/limit 接口的 token 百分比是账号级、另一口径（与 429 的重置时刻不同），不能当作"这把钥匙还能不能用"的依据。
+ * - 用量接口（model-usage）按账号聚合：两把钥匙 24h 用量完全一致 ⇒ 同一账号（status 据此提示账号归属）。
+ * - 真正的事实源是活体探测：对 codex 实际使用的端点发一条极小请求，429 响应体里有「YYYY-MM-DD HH:mm:ss 后可继续使用」。
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const HOME = os.homedir();
+const CFG = {
+  keyring: process.env.DUO_QUOTA_KEYRING || path.join(HOME, '.config', 'duo', 'glm-keys.toml'),
+  state: process.env.DUO_QUOTA_STATE || path.join(HOME, '.config', 'duo', 'quota-state.json'),
+  codexConfig: process.env.DUO_QUOTA_CODEX_CONFIG || path.join(HOME, '.codex', 'config.toml'),
+  claudeSettings: path.join(HOME, '.claude', 'settings.json'),
+  zshrc: path.join(HOME, '.zshrc'),
+  probeUrl: process.env.DUO_QUOTA_PROBE_URL || 'https://open.bigmodel.cn/api/v1/responses',
+  usageBase: process.env.DUO_QUOTA_USAGE_BASE || 'https://open.bigmodel.cn',
+};
+const UNIT_NAME = { 3: '小时', 6: '周' }; // quota/limit 的 TOKENS_LIMIT.unit，按实测推断（3×5 = 5 小时窗口，6×1 = 周窗口）
+const DEFAULT_MODEL = 'glm-5.3-flash';
+
+// ---------- 参数 ----------
+const argv = process.argv.slice(2);
+const CMD = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'status';
+const flag = (n) => argv.includes(`--${n}`);
+const opt = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
+const JSON_OUT = flag('json');
+
+// ---------- 输出与脱敏 ----------
+const SECRETS = new Set();
+const registerSecret = (t) => { if (t && String(t).length >= 16) SECRETS.add(String(t)); };
+const scrub = (s) => { let r = String(s); for (const t of SECRETS) r = r.split(t).join('<redacted>'); return r; };
+const out = (s = '') => process.stdout.write(scrub(s) + '\n');
+const die = (msg, code = 1) => { out(`错误：${msg}`); process.exit(code); };
+const fp = (t) => crypto.createHash('sha256').update(String(t)).digest('hex').slice(0, 8);
+const fmtLocal = (iso) => iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(5, 19) : '—';
+const fmtCount = (n) => typeof n !== 'number' ? '—' : n >= 1e8 ? `${(n / 1e8).toFixed(2)}亿` : n >= 1e4 ? `${(n / 1e4).toFixed(0)}万` : String(n);
+
+// ---------- 钥匙池（TOML 子集）----------
+function loadKeyring() {
+  if (!fs.existsSync(CFG.keyring)) die(`钥匙池文件不存在：${CFG.keyring}。按 duo-quota SKILL.md 创建（目录 700、文件 600）`);
+  const mode = fs.statSync(CFG.keyring).mode & 0o777;
+  if (mode & 0o077) out(`提示：钥匙池文件权限 ${mode.toString(8)}，建议 chmod 600 ${CFG.keyring}`);
+  const keys = []; let cur = null;
+  for (const raw of fs.readFileSync(CFG.keyring, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line === '[[keys]]') { cur = {}; keys.push(cur); continue; }
+    const m = line.match(/^([A-Za-z_]+)\s*=\s*(.*)$/);
+    if (!m || !cur) continue;
+    const [, k, rhs] = m;
+    cur[k] = rhs.startsWith('"') ? (rhs.match(/^"([^"]*)"/) || [, ''])[1] : rhs.replace(/#.*$/, '').trim();
+  }
+  const valid = keys.filter((k) => k.label && k.token);
+  const seen = new Set();
+  for (const k of valid) {
+    if (seen.has(k.label)) die(`钥匙池 label 重复：${k.label}`);
+    seen.add(k.label);
+    k.priority = Number(k.priority) || 99;
+    k.account = k.account || k.label;
+    k.fp = fp(k.token);
+    registerSecret(k.token);
+  }
+  valid.sort((a, b) => a.priority - b.priority || a.label.localeCompare(b.label));
+  if (!valid.length) die('钥匙池为空或格式错误（需要 [[keys]] 段且含 label 与 token）');
+  return valid;
+}
+const accountsOf = (keys) => {
+  const map = new Map();
+  for (const k of keys) { if (!map.has(k.account)) map.set(k.account, []); map.get(k.account).push(k); }
+  return [...map.entries()];
+};
+
+// ---------- 当前在用 ----------
+function readCodex() {
+  if (!fs.existsSync(CFG.codexConfig)) return { exists: false, text: '', token: null, model: null, baseUrl: null };
+  const text = fs.readFileSync(CFG.codexConfig, 'utf8');
+  const token = (text.match(/^experimental_bearer_token\s*=\s*"([^"]+)"/m) || [])[1] || null;
+  registerSecret(token);
+  return {
+    exists: true, text, token,
+    model: (text.match(/^model\s*=\s*"([^"]+)"/m) || [])[1] || null,
+    baseUrl: (text.match(/^base_url\s*=\s*"([^"]+)"/m) || [])[1] || null,
+  };
+}
+function writeCodexToken(newToken) {
+  const c = readCodex();
+  if (!c.exists) die(`codex 配置不存在：${CFG.codexConfig}`);
+  if (!/^experimental_bearer_token\s*=/m.test(c.text)) die('codex 配置里没有 experimental_bearer_token 行（鉴权方式不同），不做改动');
+  const backup = `${CFG.codexConfig}.duo-quota.bak`;
+  fs.copyFileSync(CFG.codexConfig, backup);
+  const next = c.text.replace(/(^experimental_bearer_token\s*=\s*")[^"]+(")/m, `$1${newToken}$2`);
+  const tmp = `${CFG.codexConfig}.tmp-duo-quota`;
+  fs.writeFileSync(tmp, next, { mode: fs.statSync(CFG.codexConfig).mode & 0o777 });
+  fs.renameSync(tmp, CFG.codexConfig);
+  return backup;
+}
+function readClaude() {
+  const env = process.env.ANTHROPIC_AUTH_TOKEN || null;
+  let settings = null;
+  if (fs.existsSync(CFG.claudeSettings)) {
+    try { settings = JSON.parse(fs.readFileSync(CFG.claudeSettings, 'utf8'))?.env?.ANTHROPIC_AUTH_TOKEN || null; } catch { settings = null; }
+  }
+  registerSecret(env); registerSecret(settings);
+  return { env, settings };
+}
+function writeClaudeToken(newToken) {
+  const changed = [];
+  if (fs.existsSync(CFG.claudeSettings)) {
+    let j; try { j = JSON.parse(fs.readFileSync(CFG.claudeSettings, 'utf8')); } catch { die('~/.claude/settings.json 不是合法 JSON，不做改动'); }
+    if (j && typeof j === 'object') {
+      j.env = j.env || {}; j.env.ANTHROPIC_AUTH_TOKEN = newToken;
+      fs.copyFileSync(CFG.claudeSettings, `${CFG.claudeSettings}.duo-quota.bak`);
+      fs.writeFileSync(CFG.claudeSettings, `${JSON.stringify(j, null, 2)}\n`);
+      changed.push('~/.claude/settings.json');
+    }
+  }
+  if (fs.existsSync(CFG.zshrc)) {
+    const raw = fs.readFileSync(CFG.zshrc, 'utf8');
+    if (raw.includes('ANTHROPIC_AUTH_TOKEN')) {
+      const re = /(ANTHROPIC_AUTH_TOKEN\s*=\s*["']?)([^"'\s;]+)(["']?)/g;
+      fs.copyFileSync(CFG.zshrc, `${CFG.zshrc}.duo-quota.bak`);
+      fs.writeFileSync(CFG.zshrc, raw.replace(re, `$1${newToken}$3`));
+      changed.push('~/.zshrc');
+    }
+  }
+  return changed;
+}
+
+// ---------- 服务端 ----------
+async function http(method, url, headers, body, timeoutMs = 30000) {
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ac.signal });
+    const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch { json = null; }
+    return { http: res.status, text, json };
+  } finally { clearTimeout(t); }
+}
+const parseReset = (message) => {
+  const m = String(message || '').match(/(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+  return m ? new Date(`${m[1]}T${m[2]}+08:00`).toISOString() : null; // 国内站返回北京时间
+};
+async function probe(token, model) {
+  const checkedAt = new Date().toISOString();
+  try {
+    const r = await http('POST', CFG.probeUrl, { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, { model, input: '回复：OK', max_output_tokens: 16 });
+    if (r.http === 200) return { status: 'ok', http: 200, code: null, message: null, resetAt: null, checkedAt };
+    const err = (r.json && r.json.error) || {};
+    const message = String(err.message ?? r.json?.msg ?? r.text.slice(0, 160));
+    const resetAt = parseReset(message);
+    let status = 'error';
+    if (r.http === 429 && resetAt) status = /周/.test(message) ? 'capped-weekly' : 'capped';
+    else if (r.http === 429) status = 'rate-limited';
+    else if (r.http === 401 || r.http === 403) status = 'auth';
+    return { status, http: r.http, code: err.code ?? r.json?.code ?? null, message, resetAt, checkedAt };
+  } catch (e) {
+    return { status: 'network', http: 0, code: null, message: String(e?.message || e), resetAt: null, checkedAt };
+  }
+}
+const usageHeaders = (token) => ({ Authorization: token, 'Accept-Language': 'en-US,en', 'Content-Type': 'application/json' });
+async function quota(token) {
+  try {
+    const r = await http('GET', `${CFG.usageBase}/api/monitor/usage/quota/limit`, usageHeaders(token));
+    const d = r.json?.data;
+    if (!d) return { error: `HTTP ${r.http}` };
+    const limits = d.limits || [];
+    return {
+      level: d.level ?? null,
+      windows: limits.filter((l) => l.type === 'TOKENS_LIMIT').map((l) => ({
+        label: `${l.number}${UNIT_NAME[l.unit] ?? `unit${l.unit}`}`, percentage: l.percentage,
+        nextResetTime: l.nextResetTime ? new Date(l.nextResetTime).toISOString() : null,
+      })),
+      mcpMonthPct: limits.find((l) => l.type === 'TIME_LIMIT')?.percentage ?? null,
+    };
+  } catch (e) { return { error: String(e?.message || e) }; }
+}
+async function usage24h(token) {
+  const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:00:00`;
+  const end = new Date(); const start = new Date(end.getTime() - 24 * 3600 * 1000);
+  try {
+    const r = await http('GET', `${CFG.usageBase}/api/monitor/usage/model-usage?startTime=${encodeURIComponent(fmt(start))}&endTime=${encodeURIComponent(fmt(end))}`, usageHeaders(token));
+    const t = r.json?.data?.totalUsage;
+    if (!t) return { error: `HTTP ${r.http}` };
+    return { calls: t.totalModelCallCount, tokens: t.totalTokensUsage, models: (t.modelSummaryList || []).map((m) => `${m.modelName} ${fmtCount(m.totalTokens)}`) };
+  } catch (e) { return { error: String(e?.message || e) }; }
+}
+
+// ---------- 探测状态缓存（按钥匙指纹 + 模型）----------
+function loadState() { try { return JSON.parse(fs.readFileSync(CFG.state, 'utf8')); } catch { return { version: 1, probes: {} }; } }
+function saveState(s) { fs.mkdirSync(path.dirname(CFG.state), { recursive: true }); fs.writeFileSync(CFG.state, JSON.stringify(s, null, 2), { mode: 0o600 }); }
+function cachedCapped(p) {
+  // 命中规则：已触顶且未到重置时刻 → 复用（省请求）；可用/其他状态不缓存（上限随时可能触顶，总是重新探测）
+  return p && (p.status === 'capped' || p.status === 'capped-weekly') && p.resetAt && Date.now() < Date.parse(p.resetAt) ? { ...p, fromCache: true } : null;
+}
+async function probePool(keys, model, { refresh }) {
+  const state = loadState();
+  const rows = [];
+  for (const key of keys) {
+    const id = `${key.fp}@${model}`;
+    const p = refresh ? null : cachedCapped(state.probes[id]);
+    const res = p || await probe(key.token, model);
+    state.probes[id] = res;
+    rows.push({ key, probe: res });
+  }
+  saveState(state);
+  return rows;
+}
+
+// ---------- 账号级信息（quota / usage 按账号聚合，每个账号只查一次）----------
+async function accountInfo(keys, { withUsage }) {
+  const info = new Map();
+  for (const [account, accKeys] of accountsOf(keys)) {
+    const first = accKeys[0].token;
+    info.set(account, { quota: await quota(first), usage24h: withUsage ? await usage24h(first) : null });
+  }
+  return info;
+}
+// 用量签名相同的账号疑为同一账号（用量接口按账号聚合）
+function accountAliases(info) {
+  const sig = new Map();
+  for (const [account, i] of info) { if (i.usage24h && !i.usage24h.error && i.usage24h.tokens) { const s = `${i.usage24h.calls}|${i.usage24h.tokens}`; sig.set(s, [...(sig.get(s) || []), account]); } }
+  return [...sig.values()].filter((a) => a.length > 1);
+}
+
+// ---------- 渲染 ----------
+const labelOf = (keys, token) => (token ? (keys.find((k) => k.token === token)?.label ?? `未在池中(${fp(token)})`) : '未配置');
+const PROBE_ZH = { ok: '可用', capped: '5h触顶', 'capped-weekly': '周触顶', 'rate-limited': '限流(无重置时刻)', auth: '鉴权失败', error: '错误', network: '网络失败' };
+const probeText = (p) => !p ? '未探测' : `${PROBE_ZH[p.status] || p.status}${p.http ? ` HTTP ${p.http}` : ''}${p.resetAt ? `→重置 ${fmtLocal(p.resetAt)}` : ''}${p.fromCache ? '(缓存)' : ''}${p.status !== 'ok' && p.message ? ` «${String(p.message).slice(0, 48)}»` : ''}`;
+function printStatus({ keys, codex, claude, model, rows, info, withProbe }) {
+  out(`钥匙池 ${CFG.keyring}（${keys.length} 把 / ${accountsOf(keys).length} 账号标签）  探测模型 ${model}  codex 端点 ${codex.baseUrl ?? '—'}`);
+  out(`在用：codex → ${labelOf(keys, codex.token)}${codex.token ? `(${fp(codex.token)})` : ''}   claude(env) → ${labelOf(keys, claude.env)}${claude.env ? `(${fp(claude.env)})` : ''}   claude(settings) → ${labelOf(keys, claude.settings)}${claude.settings ? `(${fp(claude.settings)})` : ''}`);
+  out('');
+  out(`优先  钥匙             指纹     账号标签            在用           档位   token 窗口(账号级)                      24h 用量(账号级)        活体探测(按钥匙)`);
+  const shown = new Set();
+  for (const { key, probe } of rows) {
+    const i = info.get(key.account) || {};
+    const q = i.quota || {};
+    const firstOfAccount = !shown.has(key.account);
+    shown.add(key.account);
+    const win = q.windows?.length ? q.windows.map((w) => `${w.label} ${w.percentage}%→${fmtLocal(w.nextResetTime)}`).join('；') : (q.error ? `获取失败(${q.error})` : '无 token 窗口');
+    const use = i.usage24h === null ? '—' : i.usage24h && !i.usage24h.error ? `${fmtCount(i.usage24h.calls)} 次/${fmtCount(i.usage24h.tokens)} tok` : (i.usage24h?.error ? '获取失败' : '—');
+    const used = [key.token === codex.token ? 'codex' : '', key.token === claude.env ? 'claude:env' : '', key.token === claude.settings && key.token !== claude.env ? 'claude:settings' : ''].filter(Boolean).join('+');
+    out(`${String(key.priority).padStart(2)}  ${key.label.padEnd(14)} ${key.fp.padEnd(8)} ${key.account.padEnd(18)} ${used.padEnd(13)} ${String(q.level ?? '—').padEnd(5)} ${(firstOfAccount ? win : '〃').padEnd(36)} ${(firstOfAccount ? use : '〃').padEnd(22)} ${withProbe ? probeText(probe) : '—'}`);
+  }
+  for (const group of accountAliases(info)) out(`提示：账号标签 ${group.join(' / ')} 的 24h 用量完全一致 ⇒ 实为同一账号，请改成相同的 account 标签`);
+}
+const cronSuggestion = (iso) => {
+  const d = new Date(new Date(iso).getTime() + 2 * 60 * 1000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getMinutes()} ${d.getHours()} ${d.getDate()} ${d.getMonth() + 1} *（${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}，北京时间，重置后 2 分钟）`;
+};
+const toJson = ({ keys, codex, claude, model, rows, info }) => ({
+  keyring: CFG.keyring, model,
+  codex: { label: labelOf(keys, codex.token), fp: codex.token ? fp(codex.token) : null, baseUrl: codex.baseUrl },
+  claude: { env: { label: labelOf(keys, claude.env), fp: claude.env ? fp(claude.env) : null }, settings: { label: labelOf(keys, claude.settings), fp: claude.settings ? fp(claude.settings) : null } },
+  accounts: [...info.entries()].map(([account, i]) => ({ account, keys: keys.filter((k) => k.account === account).map((k) => k.label), quota: i.quota, usage24h: i.usage24h })),
+  keys: rows.map(({ key, probe }) => ({ label: key.label, fp: key.fp, account: key.account, priority: key.priority, probe })),
+  sameAccountHints: accountAliases(info),
+});
+
+// ---------- 命令 ----------
+async function main() {
+  if (CMD === 'help' || flag('help')) { out(fs.readFileSync(new URL('./USAGE.txt', import.meta.url), 'utf8')); return; }
+  if (!['status', 'pick', 'switch', 'probe'].includes(CMD)) die(`未知命令 ${CMD}（status / pick / switch）`);
+  const keys = loadKeyring();
+  const codex = readCodex();
+  const claude = readClaude();
+  const model = opt('model') || codex.model || DEFAULT_MODEL;
+  const tool = opt('tool') || 'codex';
+  const refresh = flag('refresh');
+
+  if (CMD === 'status' || CMD === 'probe') {
+    const withProbe = CMD === 'probe' || flag('probe');
+    const info = await accountInfo(keys, { withUsage: !flag('no-usage') });
+    const rows = withProbe ? await probePool(keys, model, { refresh }) : keys.map((key) => ({ key, probe: null }));
+    if (JSON_OUT) out(JSON.stringify(toJson({ keys, codex, claude, model, rows, info }), null, 2));
+    else printStatus({ keys, codex, claude, model, rows, info, withProbe });
+    return;
+  }
+
+  if (CMD === 'pick') {
+    const rows = await probePool(keys, model, { refresh });
+    const okRows = rows.filter((r) => r.probe.status === 'ok');
+    const chosenRow = okRows.find((r) => r.key.token === codex.token) || okRows[0] || null; // 当前钥匙仍可用则沿用，否则按优先级取首个可用
+    const capped = rows.filter((r) => r.probe.resetAt);
+    const others = rows.filter((r) => r.probe.status !== 'ok' && !r.probe.resetAt);
+    const summary = rows.map((r) => `${r.key.label}(${r.key.account}): ${probeText(r.probe)}`);
+    const result = { model, tool, apply: flag('apply'), chosen: null, action: null, earliestReset: null, cron: null, keys: rows.map((r) => ({ label: r.key.label, fp: r.key.fp, account: r.key.account, probe: r.probe })) };
+    if (chosenRow) {
+      const key = chosenRow.key;
+      result.chosen = { label: key.label, fp: key.fp, account: key.account };
+      if (flag('apply')) {
+        if (tool === 'claude') {
+          const changed = writeClaudeToken(key.token);
+          result.action = `claude → ${key.label}：已写入 ${changed.join('、') || '（无改动）'}；重启 Claude Code 会话后生效（备份 *.duo-quota.bak）`;
+        } else if (key.token === codex.token) {
+          result.action = `codex 已在使用可用钥匙 ${key.label}(${key.fp})，无需改动`;
+        } else {
+          const backup = writeCodexToken(key.token);
+          result.action = `已切换 codex → ${key.label}(${key.fp})；备份 ${path.basename(backup)}`;
+        }
+      } else result.action = `未应用（加 --apply 切换 codex → ${key.label}）`;
+      if (JSON_OUT) out(JSON.stringify(result, null, 2));
+      else { out(`探测结果（${model}）：`); summary.forEach((s) => out(`  - ${s}`)); out(`选中：${result.chosen.label} / 账号 ${result.chosen.account} / 指纹 ${result.chosen.fp}`); out(`动作：${result.action}`); }
+      return;
+    }
+    const earliest = capped.map((r) => r.probe.resetAt).sort()[0] || null;
+    result.earliestReset = earliest;
+    result.cron = earliest ? cronSuggestion(earliest) : null;
+    if (JSON_OUT) out(JSON.stringify(result, null, 2));
+    else {
+      out(`探测结果（${model}）：`); summary.forEach((s) => out(`  - ${s}`));
+      if (earliest) { out(`全部钥匙不可用。最早重置：${fmtLocal(earliest)}（北京时间）；建议一次性定时参数：${result.cron}`); out('处置：保留 claimed / 日志 / 现场，按重置时刻排一次性定时重试；不伪造完成、不改工单状态。'); }
+      else out('全部钥匙不可用且无重置时刻（限流/鉴权/网络），稍后 --refresh 重探；鉴权失败请核对钥匙池 token。');
+      if (others.length) others.forEach((r) => out(`  ! ${r.key.label}: HTTP ${r.probe.http} ${r.probe.code ?? ''} ${String(r.probe.message || '').slice(0, 80)}`));
+    }
+    process.exit(2);
+  }
+
+  if (CMD === 'switch') {
+    const to = opt('to');
+    if (!to) die('switch 需要 --to <钥匙 label>');
+    const key = keys.find((k) => k.label === to);
+    if (!key) die(`钥匙池里没有 label="${to}"（可用：${keys.map((k) => k.label).join(' / ')}）`);
+    let action;
+    if (tool === 'claude') {
+      const changed = writeClaudeToken(key.token);
+      action = `claude → ${key.label}(${key.fp})：已写入 ${changed.join('、') || '（无改动）'}；重启 Claude Code 会话后生效（备份 *.duo-quota.bak）`;
+    } else {
+      action = key.token === codex.token ? `codex 已在使用 ${key.label}(${key.fp})，无需改动` : `codex → ${key.label}(${key.fp})；备份 ${path.basename(writeCodexToken(key.token))}`;
+    }
+    if (JSON_OUT) out(JSON.stringify({ tool, to: key.label, fp: key.fp, action }, null, 2)); else out(action);
+  }
+}
+
+main().catch((e) => die(String(e?.stack || e)));
