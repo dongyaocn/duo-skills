@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.14.3（2026-12-01）
+
+- duo-quota 1.2.0 → 1.2.1（状态栏改版，需求方反馈「账号周 100% 看成团队挂了」「分段不明显看着迷糊」）：🔑 段改为三层**以钥匙为准**——在用钥匙 `claude:` / `codex:` → 其余触顶钥匙（⛔ + 窗口 + 重置时刻）→ 账号级 ⚠/⛔ 暗色附注；账号额度按账号聚合、上限按钥匙执行，账号 100% ≠ 该账号下每把钥匙都被拒；分隔符暗灰改青色 ` │ `，段名精简（本会话→会话、全机今日→今日、快照 HH:MM→⏱HH:MM），紧凑模式 <150 列去掉目录 / 今日 / 账号预警；`quota-snapshot.mjs` 的探测缓存只带当前钥匙池指纹（旧标签陈旧条目不再入快照）；陷阱节新增「账号级百分比当头条会误导」+ `warn` 取值 `ok|warn|full` 过滤写法；SKILL.md 状态栏节重写读法。
+
 ## 1.14.2（2026-12-01）
 
 - duo-dispatch 1.4.4 → 1.4.5（经验回灌，pc-merchant-trace 工单01 r2 验收 ACCEPT）：§6 启动模板新增第三条 `--add-dir <报告所在仓>/.scratch`（完成报告落在另一仓时必加，缺了 codex 写报告退而写 `/tmp`，模板说明与 lessons 同步）；lessons 四条——盲写接口脚本简报必给「五条事实」（`--data-urlencode "$@"` 多对 KV 只第一对生效 / 拒绝镜头不用 `curl -f` / bool 不包 `str()` / create 载荷必填资料集合形态 / enum 字符串写入）；编排方镜头修正不得写死 fixture id 而不要求运行时预检（预检放首个造态 UPDATE 之前、正反两路单元实测）；「派工完成即冒烟」实证有效与冒烟反馈文件三段写法（现象 / 原因 / 已实证修法）；报告路径在另一仓时的 add-dir 处置与「报告代落盘」注明。

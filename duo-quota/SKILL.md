@@ -1,8 +1,8 @@
 ---
 name: duo-quota
-description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、账号全部额度维度剩余量与重置时刻（⚠⛔ 预警）、主线 Claude Code 自身 token 消耗的本地 transcript 统计（usage）、Claude Code 状态栏常驻显示「本会话上下文 · 今日消耗 · GLM 账号余量快照」（statusline --install，零 token）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙 / 问主线烧了多少 token / 想在状态栏盯住余量时使用，派工前由 duo-dispatch 自动调用。
+description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、账号全部额度维度剩余量与重置时刻（⚠⛔ 预警）、主线 Claude Code 自身 token 消耗的本地 transcript 统计（usage）、Claude Code 状态栏常驻显示「本会话上下文 · 今日消耗 · GLM 在用钥匙 / 触顶钥匙 / 账号预警」（statusline --install，零 token）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙 / 问主线烧了多少 token / 想在状态栏盯住余量时使用，派工前由 duo-dispatch 自动调用。
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # GLM 多钥匙额度池（duo-quota）
@@ -14,7 +14,7 @@ node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs status --probe      # 看�
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs pick   --apply      # 派工前：探测 + 自动切 codex（退出码 2 = 全部不可用）
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs switch --to <label> # 手动切到指定钥匙
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs usage [--days 3]    # 主线 Claude Code 自己烧了多少：本地 transcript 统计（零远端请求）
-node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs statusline --install --cron  # 一次性：装 Claude Code 状态栏（上下文 · 今日消耗 · GLM 余量快照）+ 每 10 分钟刷快照
+node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs statusline --install --cron  # 一次性：装 Claude Code 状态栏（上下文 · 今日消耗 · GLM 钥匙状态）+ 每 10 分钟刷快照
 ```
 
 ## 输入
@@ -74,14 +74,16 @@ mkdir -p -m 700 ~/.config/duo && chmod 600 ~/.config/duo/glm-keys.toml
 `statusline --install --cron` 一次性安装后，Claude Code 底部常驻一行，每条消息后自动刷新：
 
 ```text
-glm-5.4 │ 📁app │ ctx ███░░░░░░░ 26% 135k/512k │ 本会话 7049万入·46万出·626次 缓存97% │ 全机今日 1.62亿入·1366次 主线99% │ GLM 团队 5h 0% 周⛔100%→12-06 22:08 · 个人 5h 16% 周 3% │ claude=个人 codex=团队-A │ 快照 21:08
+glm-5.4 │ 📁app │ ctx ███░░░░░░░ 26% 135k/512k │ 会话 7049万入·46万出·626次 缓存97% │ 今日 1.62亿入·1366次 主线99% │ 🔑claude:个人 codex:团队-A │ 团队-B⛔5h→23:16 个人-2⛔周→12-06 22:08 │ 账号 团队 周⛔100% │ ⏱21:08
 ```
 
-- **数据来源全部本地**：上下文取自 Claude Code 传给脚本的 stdin（`context_window.*`，老版本无此字段时读 transcript 尾部兜底）；本会话 / 全机今日消耗与 GLM 账号余量取自快照 `~/.config/duo/quota-snapshot.json`（`quota-snapshot.mjs` = `status --json` + 探测缓存 + 今日 transcript 统计，不含 token）。
-- **刷新机制双保险**：crontab `3-59/10` 每 10 分钟刷快照；状态栏发现快照超过 10 分钟也会后台拉起一次刷新（detached，不受状态栏脚本被取消影响；锁文件防并发），所以没装 cron 的机器也能用，只是首次渲染先显示「快照生成中」。
-- **读法**：`ctx` 条 ≥60% 黄、≥85% 红（分母取 Claude Code 的 `context_window_size`）；GLM 段是账号级汇总（⚠ ≥80% / ⛔ ≥100%），可用性仍只认活体探测；`claude=` 后的钥匙按本进程 env 的指纹对钥匙池，`⛔` 来自探测缓存或带 `--probe` 的快照；`主线99%` = 全机今日输入里主线会话占比，接近 100% 说明重活没下放。
+- **版式**：青色 ` │ ` 分段，顺序固定——模型 · 📁目录 · `ctx` 进度条 · 会话消耗 · 今日消耗 · 🔑钥匙 · ⛔触顶钥匙 · 账号预警 · ⏱快照时刻；一眼看两处就够：`ctx` 条（主线水位）与 🔑 段（钥匙谁在用、谁被卡）。
+- **🔑 段三层，以钥匙为准、账号为辅**：① `claude:` / `codex:` = 当前在用的钥匙（claude 按本进程 env 钥匙指纹对钥匙池，codex 取快照 `quota.codex`），`✓` 来自带 `--probe` 的快照、`⛔` 来自探测缓存；② 其余**已触顶**的钥匙单列一段（红字 + 哪个窗口 + 重置时刻，当天只给 `HH:MM`），健康的不占位；③ 「账号 …」是账号级 ⚠/⛔ 暗色附注——**额度接口按账号聚合、上限按钥匙执行**，账号周 100% ≠ 该账号下每把钥匙都被拒（实例：同一账号下周额度点 140,041/140,000，一把钥匙被拒、另一把仍 200），可用性只看 ①②。
+- **数据来源全部本地**：上下文取自 Claude Code 传给脚本的 stdin（`context_window.*`，老版本无此字段时读 transcript 尾部兜底）；会话 / 今日消耗与 GLM 钥匙状态取自快照 `~/.config/duo/quota-snapshot.json`（`quota-snapshot.mjs` = `status --json` + 探测缓存（只带当前钥匙池指纹）+ 今日 transcript 统计，不含 token）。
+- **刷新机制双保险**：crontab `3-59/10` 每 10 分钟刷快照（不带 `--probe`，零远端请求；✓/⛔ 靠 `status --probe` / `pick --apply` 写下的探测缓存，派工前 pick 一次即刷新）；状态栏发现快照超过 10 分钟也会后台拉起一次刷新（detached，不受状态栏脚本被取消影响；锁文件防并发），所以没装 cron 的机器也能用，只是首次渲染先显示「⏱快照生成中」。
+- **读法**：`ctx` 条 ≥60% 黄、≥85% 红（分母取 Claude Code 的 `context_window_size`）；`主线99%` = 全机今日输入里主线会话占比，接近 100% 说明重活没下放；在用钥匙后面**没有标记** = 快照里没有它的探测证据（既没探到可用也没缓存触顶），不是异常。
 - **安装只改两处**：`~/.claude/settings.json` 新增 `statusLine` 键（首次安装前备份 `settings.json.duo-statusline.bak`，600；其余键原样回写、不打印内容）与 crontab 追加一行（带 `# duo-quota: quota-snapshot` 标记，`--uninstall --cron` 对称移除）。Claude Code 保存 settings 即自动重载，无需重启；workspace 未信任时状态栏保持空白。
-- 脚本必须退出码 0 且有输出，否则 Claude Code 把状态栏置空——渲染逻辑整体 try/catch 兜底为一行黄字；`COLUMNS` < 150 自动紧凑（去掉目录与全机段）。
+- 脚本必须退出码 0 且有输出，否则 Claude Code 把状态栏置空——渲染逻辑整体 try/catch 兜底为一行黄字；`COLUMNS` < 150 自动紧凑（去掉目录 / 今日 / 账号预警段）。
 
 ## 与 duo-dispatch 联动
 
@@ -106,3 +108,4 @@ glm-5.4 │ 📁app │ ctx ███░░░░░░░ 26% 135k/512k │ 本
 - **zsh glob 中断整行** / 诊断命令末尾带 `~/.codex/config.toml.*` 之类无匹配 glob 时 zsh 报 `no matches found` 并中止整行，后面的 echo 被吞 / 诊断脚本用 bash 或去掉 glob。
 - **`--json` 模式下提示文案混进 stdout 会让下游 `JSON.parse` 炸** / 钥匙池权限提示原来走 `out()` 进 stdout，`quota-snapshot.mjs` 一碰到「提示：钥匙池文件权限」就解析失败 / `--json` 时一切提示走 stderr，stdout 只许是纯 JSON。
 - **状态栏 stdin 契约以官方文档为准，不信记忆** / 2.1.278 的 `context_window` 是顶层对象（`current_usage` 可能是数字也可能是 usage 对象），`prompt_cache.hit_ratio` 可直取；脚本退出码非 0 或无输出 Claude Code 直接把状态栏置空，且新更新触发时会取消仍在跑的脚本 / 渲染整体 try/catch 兜底为一行黄字；后台刷新必须 `detached` 新进程组，否则随状态栏脚本一起被取消。
+- **状态栏把账号级百分比当头条会误导**（2026-12-01 需求方实例）/ 首版 🔑 段先列「账号 周⛔100%」，读成「团队账号挂了」，实测是同账号下自己那把个人钥匙被周上限拒绝、同账号的团队钥匙仍 200 / 状态栏以钥匙状态为主（在用钥匙 → 触顶钥匙 → 账号附注），账号级只留 ⚠/⛔ 并注明「按账号聚合、按钥匙执行」；快照 `limits[].warn` 取值是 `ok|warn|full`，过滤必须写 `=== 'warn' || === 'full'`（真值过滤会把 0% 也列出来）。

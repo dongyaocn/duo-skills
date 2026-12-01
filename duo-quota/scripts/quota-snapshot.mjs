@@ -57,8 +57,10 @@ async function main() {
   // 已触顶未重置的缓存（指纹 → 状态），让状态栏不发请求也能标 ⛔
   let cachedCapped = {};
   try {
+    const fps = new Set((quota.keys || []).map((k) => k.fp)); // 只带当前钥匙池里的指纹，旧标签 / 已删钥匙的陈旧缓存不入快照
     for (const [id, p] of Object.entries(JSON.parse(fs.readFileSync(STATE, 'utf8')).probes || {})) {
-      if (p && (p.status === 'capped' || p.status === 'capped-weekly') && p.resetAt && Date.now() < Date.parse(p.resetAt)) cachedCapped[id.split('@')[0]] = { status: p.status, resetAt: p.resetAt };
+      const fp = id.split('@')[0];
+      if (fps.has(fp) && p && (p.status === 'capped' || p.status === 'capped-weekly') && p.resetAt && Date.now() < Date.parse(p.resetAt)) cachedCapped[fp] = { status: p.status, resetAt: p.resetAt };
     }
   } catch { /* 无缓存文件 */ }
   const u = collectUsage({ days: 1 });
