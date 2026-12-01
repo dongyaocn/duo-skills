@@ -2,6 +2,13 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.11.0（2026-12-01）
+
+- **新增 `duo-debug` 1.0.0**：线上报障与缺陷的结构化诊断 skill——复现→三面取证（页面/接口/日志，三面必须对上）→根因定位到行（缺列跑全量门禁、常驻进程查连接寿命与加载时机、渲染类先看数据形态）→分级一次拍板（A 热修直接改 / B 入票 `/duo-intake` / C 只留档）→修复（守卫 + 源头、优雅重载、同类全仓审计）→验证（进程级 ≠ 功能级，汇报分开说）→脱敏档案 + pitfalls 回灌。铁律：生产只读取证、生产动作逐项会话内授权、不在一个问题上卡死。
+- `duo-debug/references/lessons.md` 回灌 21 条（snsxny 项目 2026-11-30 / 12-01 热修实战）：「复现与取证」4 条（回显机制先分清、日志 UTC、接口复刻抄前端姿势、三面对不上就是没找到）；「根因定位」6 条（单条异常消息体整页崩、缺列只补一列、常驻进程连接寿命、info 日志被过滤、样式缺陷找共同组件、子进程加载时机）；「修复与部署」6 条（守卫 + 源头、部署脚本中止不重跑、回退点 tag 语义、WSL `/tmp` 清空、补丁 blob 提取、H5 产物目录名）；「验证与汇报」4 条（进程级 ≠ 功能级、换代 Broken pipe 无害、无参「未知参数」非故障、一次问完分级）；「归档与回灌」1 条（四列表 + runbook + 回退点）。
+- README 技能表增 `duo-debug` 行（17 件套）。
+- 来源：snsxny 项目 2026-12-01 热修批次（六项报障诊断 + 生产部署 + 1.4.3 发版）。
+
 ## 1.10.2（2026-12-01）
 
 - **duo-review 1.4.1 → 1.4.2**：`references/lessons.md` 回灌 6 条（hsd-xinhuo 项目 feature `achi-wages-export-idcard` 工单01 验收）——「演练脚本与断言」2 条（首跑 exit 1 + 0 字节日志手工同形态复现、静态审查抓不到运行期语义缺陷）；「后端框架与数据库」1 条（PsySH `--execute` 只接受裸语句且异常走 stdout）；「Git、worktree 与合入」2 条（子模块指针漂移先列区间再登记、worktree 未挂载用 cp 挂载 + md5 等价取证）；「环境与工具」1 条（提交信息 AI 字样黑名单含 codex）。
