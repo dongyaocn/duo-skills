@@ -1,8 +1,8 @@
 ---
 name: duo-quota
-description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙时使用，派工前由 duo-dispatch 自动调用。
+description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、账号全部额度维度剩余量与重置时刻（⚠⛔ 预警）、主线 Claude Code 自身 token 消耗的本地 transcript 统计（usage）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙 / 问主线烧了多少 token 时使用，派工前由 duo-dispatch 自动调用。
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # GLM 多钥匙额度池（duo-quota）
@@ -10,14 +10,15 @@ metadata:
 把「codex 启动即 429」从人工猜额度变成一条命令：**逐钥匙活体探测 → 自动切到可用钥匙 → 全部触顶时给出最早重置时刻与定时参数**。核心脚本 `scripts/glm-quota.mjs`（零依赖，node ≥18），用法全文见 `scripts/USAGE.txt`。
 
 ```bash
-node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs status --probe      # 看全部钥匙：档位 / 窗口 / 用量 / 活体探测
+node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs status --probe      # 看全部钥匙：逐钥匙活体探测 + 每账号全部额度维度（剩余量/重置时刻/⚠⛔）
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs pick   --apply      # 派工前：探测 + 自动切 codex（退出码 2 = 全部不可用）
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs switch --to <label> # 手动切到指定钥匙
+node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs usage [--days 3]    # 主线 Claude Code 自己烧了多少：本地 transcript 统计（零远端请求）
 ```
 
 ## 输入
 
-- `<status|pick|switch>`：缺省 `status`；参数与退出码以 `scripts/USAGE.txt` 为准（`--json` 供编排方机读，`--refresh` 忽略「已触顶未重置」缓存）。
+- `<status|pick|switch|usage>`：缺省 `status`；参数与退出码以 `scripts/USAGE.txt` 为准（`--json` 供编排方机读，`--refresh` 忽略「已触顶未重置」缓存）。
 
 ## 钥匙池文件（首次必建，永不入 git）
 
@@ -53,11 +54,19 @@ mkdir -p -m 700 ~/.config/duo && chmod 600 ~/.config/duo/glm-keys.toml
 
 ## 事实依据（2026-12-01 四钥匙两账号实测，设计围绕这些事实）
 
-1. **上限按【钥匙】计，不按账号**：同账号下一把钥匙触顶、另一把照常 200。所以**逐钥匙探测，禁止按 account 去重**——早期按账号去重的版本探到第一把可用就停，codex 却继续用着触顶的那把，第四次启动仍 429。
+1. **上限按【钥匙】执行，不按账号**：同账号下一把钥匙触顶、另一把照常 200。所以**逐钥匙探测，禁止按 account 去重**——早期按账号去重的版本探到第一把可用就停，codex 却继续用着触顶的那把，第四次启动仍 429。
 2. **活体探测是唯一事实源**：对 codex 实际使用的端点（`base_url` + `/responses`）发一条 `max_output_tokens: 16` 的极小请求；200 = 可用，429 响应体含「已达到 5 小时使用上限，YYYY-MM-DD HH:mm:ss 后可继续使用」或「每周/每月使用上限」——**重置时刻只在 429 响应体里**。
-3. **额度接口百分比是账号级、另一口径**：`GET /api/monitor/usage/quota/limit` 显示 5 小时窗口仅 8% 时照样 429，不能当作「这把钥匙还能不能用」的依据，只在 status 里作参考列。
+3. **额度接口给账号级汇总，计量维度随套餐**：`GET /api/monitor/usage/quota/limit` 的 `limits[]` 有三种 `type`——团队 max 套餐是 `CREDIT_LIMIT`（额度点，带 `usage / currentValue / remaining` 绝对值，5 小时窗 + 周窗），个人 max 套餐是 `TOKENS_LIMIT`（只有 `percentage`，5 小时窗 + 周窗），`TIME_LIMIT` 是 MCP 月度次数。status 全部维度原样带出，≥80% 标 ⚠、≥100% 标 ⛔。**账号汇总 100% 时同账号仍可能有钥匙可用**（按成员/钥匙分摊执行，实测：团队账号周额度点 140,041/140,000 已满，团队-A 照常 200 而同账号另一把被「每周/每月使用上限」拒绝）——百分比是预警信号，可用性仍只认活体探测。
 4. **用量接口按账号聚合**：`GET /api/monitor/usage/model-usage?startTime&endTime` 对同账号的钥匙返回完全一致的调用数 / token 数——status 据此提示「标签错配」；请求头是 `Authorization: <raw token>`（无 Bearer 前缀）。
 5. **上限形态**：按钥匙的「5 小时使用上限」与「每周/每月使用上限」并存，周上限的重置时刻可能在数天后；全部不可用时 `pick` 退出码 2 并打印最早重置时刻与 `M H D Mon *` 一次性定时参数（重置后 2 分钟，避开 :00/:30）。
+
+## 监听主线（Claude Code 自身）的消耗
+
+主线架构师会话是最大的 token 消耗源（2026-12-01 实测：本机当日 1.55 亿输入 token，主线一个会话占 6309 万，缓存命中 97%——成本 ≈ 上下文体积 × 轮数）。GLM 侧查不到「这一把钥匙还剩多少」（额度接口只有账号汇总），所以分三层：
+
+1. **账号余量**：`status` 看每个账号全部维度的剩余量与重置时刻（⛔/⚠ 标记）；派工前 `pick --apply` 逐钥匙确认。Claude Code 实际走哪把钥匙——实测推断：`~/.claude/settings.json` 的钥匙已周触顶（5.4 与 flash 均 429）而本会话照常运行 ⇒ 生效的是 `~/.zshrc` 的 env 值（shell env 优先，settings.json 的 `env` 同名键不覆盖）；要看会话真正在用哪把，以 `status` 的「claude(env)」列为准。
+2. **主线已烧多少**：`usage [--days N]` 扫本地 transcript（`~/.claude/projects/**/*.jsonl`，含子代理），按 message.id 去重后汇总到日 / 模型 / 会话，给出输入总量、缓存命中率、主线:子代理占比——零远端请求、零 token。缓存命中率低或主线占比接近 100% 就是「上下文太肥、重活没下放」的信号。
+3. **少烧的架构规则**（duo 套件既有约定，比监听更根本）：每票换会话（duo-review / duo-dispatch 收口联动）；主线上下文水位闸门（duo-review 铁律）；通读长日志 / 跨仓盘点一律派子代理，回传只要「结论落盘 + 定位回传」；验收这类重流程可整段交给全新上下文的子代理执行，主线只收摘要卡。
 
 ## 与 duo-dispatch 联动
 
@@ -77,4 +86,6 @@ mkdir -p -m 700 ~/.config/duo && chmod 600 ~/.config/duo/glm-keys.toml
 
 - **按账号去重探测导致换钥匙无效**（pc-merchant-trace 工单01 实例）/ 钥匙池 `account` 标签按需求方口述填写，实测两把「团队」钥匙并不在同一账号，去重后探到的是另一把钥匙 / 上限按钥匙计，探测与选择都以钥匙（指纹）为单位；`account` 只用于用量 / 档位的展示分组与错配提示。
 - **额度百分比与 429 对不上** / 接口 5 小时窗口 8% 却 429「已达到 5 小时使用上限」，重置时刻也不是窗口的 nextResetTime / 两套口径；可用性只认活体探测，百分比只在 status 作参考列。
+- **只认 `TOKENS_LIMIT` 会漏掉真正的计量维度**（2026-12-01 实例）/ 首版 `quota()` 只过滤 TOKENS_LIMIT，团队 max 账号显示「无 token 窗口」，实际它的周额度点 `CREDIT_LIMIT` 已 140,041/140,000 = 100%——这正是同账号一把钥匙被「每周/每月使用上限」拒绝的原因 / `limits[]` 全部 `type` 原样带出，有 `usage/currentValue/remaining` 的显示绝对值，没有的才只显示百分比。
+- **钥匙池文件头注释里的 `[[keys]]` 字样会被正则当成段首** / 临时诊断脚本用 `matchAll(/\[\[keys\]\]([\s\S]*?)/)` 切段，第一段是注释到首个真段之间的空内容，`token` 为 undefined 直接炸 crypto / 正式脚本按行解析并跳过 `#` 行不受影响；临时脚本切段后必须 `.filter(k => k.token)`。
 - **zsh glob 中断整行** / 诊断命令末尾带 `~/.codex/config.toml.*` 之类无匹配 glob 时 zsh 报 `no matches found` 并中止整行，后面的 echo 被吞 / 诊断脚本用 bash 或去掉 glob。

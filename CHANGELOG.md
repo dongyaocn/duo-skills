@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.13.0（2026-12-01）
+
+- `duo-quota` 1.1.0：**账号额度全维度**——`quota()` 原样带出 `limits[]` 全部 `type`（团队 max 套餐的 `CREDIT_LIMIT` 额度点带 usage/currentValue/remaining 绝对值、个人 max 的 `TOKENS_LIMIT` 百分比、`TIME_LIMIT` MCP 月度次数），status 按账号一行显示「百分比 + 剩余/配额 + 重置时刻」，≥80% ⚠、≥100% ⛔ 并输出预警（首版只认 TOKENS_LIMIT，漏掉了团队账号周额度点已 140,041/140,000 = 100% 这条真正的计量）；**新增 `usage` 子命令**（`scripts/claude-usage.mjs`）：扫本地 `~/.claude/projects/**/*.jsonl`（含子代理），按 message.id 去重，汇总日 / 模型 / 会话的输入总量、缓存命中率、主线:子代理占比——回答「主线架构师烧了多少」而零远端请求。SKILL.md 新增「监听主线（Claude Code 自身）的消耗」三层口径（账号余量 / 本地 usage / 少烧的架构规则）、实测推断 shell env 钥匙优先于 settings.json env、陷阱 3 条。
+- README `duo-quota` 行同步。
+
 ## 1.12.0（2026-12-01）
 
 - **新增 `duo-quota` 1.0.0**：GLM Coding Plan 多钥匙额度池 skill——`status --probe` 逐钥匙活体探测（对 codex 实际端点发极小请求，重置时刻取自 429 响应体，区分「5 小时」与「每周/每月」触顶）、`pick --apply` 按优先级自动把 codex 切到首个可用钥匙（当前钥匙可用则沿用，备份 `config.toml.duo-quota.bak`）、`switch --to` 手动切换、全部不可用退出码 2 并给出最早重置时刻与一次性定时参数；钥匙池 `~/.config/duo/glm-keys.toml`（600）永不入 git，输出只含 sha256 前 8 位指纹。实测固化事实：5 小时 / 每周使用上限按【钥匙】计（同账号下一把触顶、另一把可用），额度接口百分比为账号级另一口径不可当可用依据，用量接口按账号聚合可用于校验标签归属。

@@ -9,13 +9,16 @@
  *                                          --apply 切换 codex 配置（--tool claude 改 settings.json/.zshrc，重启会话生效，须用户明确要求）
  *                                          全部不可用：退出码 2，并打印最早重置时间与建议的一次性定时参数
  *   switch  --to <label> [--tool codex|claude]   手动切到指定钥匙
+ *   usage   [--days N=1] [--top K=8] [--json]  Claude Code 主线自身的 token 消耗（本地 transcript 统计，零远端请求）
  *
  * 铁律：token 值永不输出（只输出 sha256 前 8 位指纹）；token 只存在于钥匙池文件与目标配置文件。
  *
  * 事实依据（2026-12-01 实测，4 把钥匙 / 2 个账号）：
  * - 服务端的「5 小时使用上限」按【钥匙】计：同账号下一把触顶、另一把可用——所以逐钥匙探测，不按账号去重。
- *   另有按周的「本周使用上限」（实测重置时间在 5 天后），同样按钥匙计。
- * - quota/limit 接口的 token 百分比是账号级、另一口径（与 429 的重置时刻不同），不能当作"这把钥匙还能不能用"的依据。
+ *   另有按周的「每周/每月使用上限」（实测重置时间在 5 天后），同样按钥匙执行。
+ * - quota/limit 接口给的是账号级汇总，计量维度随套餐：团队 max 套餐 = CREDIT_LIMIT 额度点（带 usage/currentValue/remaining 绝对值），
+ *   个人 max 套餐 = TOKENS_LIMIT（只有 percentage）；TIME_LIMIT 是 MCP 月度次数。全部维度原样带出；≥80% 标 ⚠，≥100% 标 ⛔。
+ *   账号汇总 100% 时同账号仍可能有钥匙可用（按成员/钥匙分摊执行），可用性只认活体探测。
  * - 用量接口（model-usage）按账号聚合：两把钥匙 24h 用量完全一致 ⇒ 同一账号（status 据此提示账号归属）。
  * - 真正的事实源是活体探测：对 codex 实际使用的端点发一条极小请求，429 响应体里有「YYYY-MM-DD HH:mm:ss 后可继续使用」。
  */
@@ -23,6 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { collectUsage, renderUsage } from './claude-usage.mjs';
 
 const HOME = os.homedir();
 const CFG = {
@@ -34,7 +38,9 @@ const CFG = {
   probeUrl: process.env.DUO_QUOTA_PROBE_URL || 'https://open.bigmodel.cn/api/v1/responses',
   usageBase: process.env.DUO_QUOTA_USAGE_BASE || 'https://open.bigmodel.cn',
 };
-const UNIT_NAME = { 3: '小时', 6: '周' }; // quota/limit 的 TOKENS_LIMIT.unit，按实测推断（3×5 = 5 小时窗口，6×1 = 周窗口）
+const UNIT_NAME = { 3: '小时', 5: '月', 6: '周' }; // quota/limit 的 unit，按实测推断（3×5 = 5 小时窗口，6×1 = 周窗口，5×1 = 月窗口）
+const LIMIT_NAME = { TOKENS_LIMIT: 'token', CREDIT_LIMIT: '额度点', TIME_LIMIT: 'MCP次数' }; // 计量维度随套餐：团队 max 套餐给 CREDIT_LIMIT 绝对值，个人 max 套餐给 TOKENS_LIMIT 百分比
+const WARN_PCT = 80; // 账号额度百分比 ≥ 80% 标 ⚠，≥ 100% 标 ⛔
 const DEFAULT_MODEL = 'glm-5.3-flash';
 
 // ---------- 参数 ----------
@@ -177,6 +183,8 @@ async function probe(token, model) {
 }
 const usageHeaders = (token) => ({ Authorization: token, 'Accept-Language': 'en-US,en', 'Content-Type': 'application/json' });
 async function quota(token) {
+  // 账号级额度（按账号聚合，不是按钥匙）：计量维度随套餐——团队 max 给 CREDIT_LIMIT（额度点，带 usage/currentValue/remaining 绝对值），
+  // 个人 max 给 TOKENS_LIMIT（只有 percentage）；TIME_LIMIT 是 MCP 月度次数。全部维度原样带出，不漏。
   try {
     const r = await http('GET', `${CFG.usageBase}/api/monitor/usage/quota/limit`, usageHeaders(token));
     const d = r.json?.data;
@@ -184,14 +192,26 @@ async function quota(token) {
     const limits = d.limits || [];
     return {
       level: d.level ?? null,
-      windows: limits.filter((l) => l.type === 'TOKENS_LIMIT').map((l) => ({
-        label: `${l.number}${UNIT_NAME[l.unit] ?? `unit${l.unit}`}`, percentage: l.percentage,
-        nextResetTime: l.nextResetTime ? new Date(l.nextResetTime).toISOString() : null,
-      })),
-      mcpMonthPct: limits.find((l) => l.type === 'TIME_LIMIT')?.percentage ?? null,
+      limits: limits.map((l) => {
+        const current = l.currentValue ?? null; const usage = l.usage ?? null;
+        const percentage = l.percentage ?? (usage && current != null ? Math.round((current / usage) * 100) : null);
+        return {
+          type: l.type, kind: LIMIT_NAME[l.type] ?? l.type, label: `${l.number}${UNIT_NAME[l.unit] ?? `unit${l.unit}`}`,
+          percentage, usage, current, remaining: l.remaining ?? (usage != null && current != null ? usage - current : null),
+          warn: percentage == null ? null : percentage >= 100 ? 'full' : percentage >= WARN_PCT ? 'warn' : 'ok',
+          nextResetTime: l.nextResetTime ? new Date(l.nextResetTime).toISOString() : null,
+        };
+      }),
     };
   } catch (e) { return { error: String(e?.message || e) }; }
 }
+const fmtAbs = (n) => typeof n !== 'number' ? '—' : n.toLocaleString('en-US'); // 额度点 / 次数等绝对值用千分位原样显示
+const limitText = (l) => {
+  const mark = l.warn === 'full' ? '⛔' : l.warn === 'warn' ? '⚠ ' : '  ';
+  const pct = l.percentage == null ? '—' : `${l.percentage}%`;
+  const abs = l.usage != null ? `（剩 ${fmtAbs(l.remaining)}/${fmtAbs(l.usage)}）` : '';
+  return `${mark}${l.label}${l.kind} ${pct}${abs}${l.nextResetTime ? ` →${fmtLocal(l.nextResetTime)}` : ''}`;
+};
 async function usage24h(token) {
   const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:00:00`;
   const end = new Date(); const start = new Date(end.getTime() - 24 * 3600 * 1000);
@@ -245,22 +265,29 @@ const labelOf = (keys, token) => (token ? (keys.find((k) => k.token === token)?.
 const PROBE_ZH = { ok: '可用', capped: '5h触顶', 'capped-weekly': '周触顶', 'rate-limited': '限流(无重置时刻)', auth: '鉴权失败', error: '错误', network: '网络失败' };
 const probeText = (p) => !p ? '未探测' : `${PROBE_ZH[p.status] || p.status}${p.http ? ` HTTP ${p.http}` : ''}${p.resetAt ? `→重置 ${fmtLocal(p.resetAt)}` : ''}${p.fromCache ? '(缓存)' : ''}${p.status !== 'ok' && p.message ? ` «${String(p.message).slice(0, 48)}»` : ''}`;
 function printStatus({ keys, codex, claude, model, rows, info, withProbe }) {
-  out(`钥匙池 ${CFG.keyring}（${keys.length} 把 / ${accountsOf(keys).length} 账号标签）  探测模型 ${model}  codex 端点 ${codex.baseUrl ?? '—'}`);
+  out(`钥匙池 ${CFG.keyring}（${keys.length} 把 / ${accountsOf(keys).length} 账号）  探测模型 ${model}  codex 端点 ${codex.baseUrl ?? '—'}   ${new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(0, 16)}`);
   out(`在用：codex → ${labelOf(keys, codex.token)}${codex.token ? `(${fp(codex.token)})` : ''}   claude(env) → ${labelOf(keys, claude.env)}${claude.env ? `(${fp(claude.env)})` : ''}   claude(settings) → ${labelOf(keys, claude.settings)}${claude.settings ? `(${fp(claude.settings)})` : ''}`);
   out('');
-  out(`优先  钥匙             指纹     账号标签            在用           档位   token 窗口(账号级)                      24h 用量(账号级)        活体探测(按钥匙)`);
+  out(`优先  钥匙             指纹      在用             活体探测(按钥匙)`);
   const shown = new Set();
   for (const { key, probe } of rows) {
     const i = info.get(key.account) || {};
-    const q = i.quota || {};
-    const firstOfAccount = !shown.has(key.account);
-    shown.add(key.account);
-    const win = q.windows?.length ? q.windows.map((w) => `${w.label} ${w.percentage}%→${fmtLocal(w.nextResetTime)}`).join('；') : (q.error ? `获取失败(${q.error})` : '无 token 窗口');
-    const use = i.usage24h === null ? '—' : i.usage24h && !i.usage24h.error ? `${fmtCount(i.usage24h.calls)} 次/${fmtCount(i.usage24h.tokens)} tok` : (i.usage24h?.error ? '获取失败' : '—');
     const used = [key.token === codex.token ? 'codex' : '', key.token === claude.env ? 'claude:env' : '', key.token === claude.settings && key.token !== claude.env ? 'claude:settings' : ''].filter(Boolean).join('+');
-    out(`${String(key.priority).padStart(2)}  ${key.label.padEnd(14)} ${key.fp.padEnd(8)} ${key.account.padEnd(18)} ${used.padEnd(13)} ${String(q.level ?? '—').padEnd(5)} ${(firstOfAccount ? win : '〃').padEnd(36)} ${(firstOfAccount ? use : '〃').padEnd(22)} ${withProbe ? probeText(probe) : '—'}`);
+    out(`${String(key.priority).padStart(2)}  ${key.label.padEnd(14)} ${key.fp.padEnd(9)} ${(used || '—').padEnd(16)} ${withProbe ? probeText(probe) : '未探测（加 --probe）'}`);
+    if (!shown.has(key.account)) {
+      shown.add(key.account);
+      const q = i.quota || {};
+      if (q.error) out(`     └ 账号 ${key.account}（${q.level ?? '—'}）额度获取失败：${q.error}`);
+      else {
+        out(`     └ 账号 ${key.account}（套餐 ${q.level ?? '—'}）额度（账号级汇总，按钥匙分摊执行）：${(q.limits || []).map(limitText).join('   ')}`);
+      }
+      const u = i.usage24h;
+      if (u && !u.error && u.calls != null) out(`       24h 用量：${fmtCount(u.calls)} 次 / ${fmtCount(u.tokens)} tok${u.models?.length ? `（${u.models.slice(0, 4).join('，')}${u.models.length > 4 ? '…' : ''}）` : ''}`);
+    }
   }
   for (const group of accountAliases(info)) out(`提示：账号标签 ${group.join(' / ')} 的 24h 用量完全一致 ⇒ 实为同一账号，请改成相同的 account 标签`);
+  const full = [...info.values()].flatMap((i) => (i.quota?.limits || []).filter((l) => l.warn === 'full'));
+  if (full.length) out(`⛔ 预警：有账号额度已 100%（${full.map((l) => `${l.label}${l.kind}`).join('、')}）——该账号下的钥匙随时可能被「每周/每月使用上限」拒绝，派工前必 pick --apply 逐钥匙确认`);
 }
 const cronSuggestion = (iso) => {
   const d = new Date(new Date(iso).getTime() + 2 * 60 * 1000);
@@ -279,7 +306,12 @@ const toJson = ({ keys, codex, claude, model, rows, info }) => ({
 // ---------- 命令 ----------
 async function main() {
   if (CMD === 'help' || flag('help')) { out(fs.readFileSync(new URL('./USAGE.txt', import.meta.url), 'utf8')); return; }
-  if (!['status', 'pick', 'switch', 'probe'].includes(CMD)) die(`未知命令 ${CMD}（status / pick / switch）`);
+  if (CMD === 'usage') { // Claude Code 主线自身消耗：本地 transcript 统计，零远端请求
+    const r = collectUsage({ days: Number(opt('days')) || 1 });
+    if (JSON_OUT) out(JSON.stringify(r, null, 2)); else out(renderUsage(r, { top: Number(opt('top')) || 8 }));
+    return;
+  }
+  if (!['status', 'pick', 'switch', 'probe'].includes(CMD)) die(`未知命令 ${CMD}（status / pick / switch / usage）`);
   const keys = loadKeyring();
   const codex = readCodex();
   const claude = readClaude();

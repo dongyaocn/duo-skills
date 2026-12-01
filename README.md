@@ -18,7 +18,7 @@
 | `duo-ui` | UI 视觉设计：HTML 高保真稿（多屏多态+两轮拍板确认）·实现差异评审（阻断/细节分级）·设计 token 规范；已决稿=工单视觉基准 | `/duo-ui 设计|评审|规范 ...` |
 | `duo-design` | 方案设计沙盘：模块边界→数据流→失败模式 FMEA→备选对比→回滚路径→验证策略，产出直通 duo-intake | `/duo-design <主题>` |
 | `duo-debug` | 线上报障诊断：复现→三面取证（页面/接口/日志）→根因定位到行→分级拍板（热修直接改/入票/留档）→修复与验证→脱敏档案；生产只读取证 | `/duo-debug <报障>` |
-| `duo-quota` | GLM 多钥匙额度池：逐钥匙活体探测（5 小时/每周上限按钥匙计，重置时刻取自 429 响应体）→ `pick --apply` 自动把 codex 切到可用钥匙 → 全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显，派工前由 duo-dispatch 调用 | `/duo-quota [status\|pick\|switch]` |
+| `duo-quota` | GLM 多钥匙额度池：逐钥匙活体探测（5 小时/每周上限按钥匙执行，重置时刻取自 429 响应体）+ 账号全部额度维度剩余量与 ⚠⛔ 预警 + 主线 Claude Code 自身 token 消耗的本地 transcript 统计（`usage`）→ `pick --apply` 自动把 codex 切到可用钥匙 → 全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显，派工前由 duo-dispatch 调用 | `/duo-quota [status\|pick\|switch\|usage]` |
 | `duo-status` | 工单看板：按日期范围查看已完成/进行中/待办/待分诊四态，含轮次、Rejects、验收数据 | `/duo-status [日期范围] [feature]` |
 | `duo-report` | 工作日报：HTML 单文件，大厂日报结构 × 五套风格（极简白/科技深色/商务蓝/数据驾驶舱/杂志风） | `/duo-report [日期范围] [风格1-5] [feature]` |
 | `duo-summary` | 阶段总结：验收/打回/派工等关键节点后主动输出一屏式复盘（先答三问：刚完成什么/接下来/需要配合什么） | `/duo-summary [feature]` |
