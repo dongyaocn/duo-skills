@@ -86,7 +86,7 @@ export function renderUsage(r, { top = 8 } = {}) {
   L.push('');
   L.push('日期        请求    输入总量     缓存命中   输出        主线输入     子代理输入');
   for (const d of r.byDay) L.push(`${d.day}   ${String(d.requests).padStart(5)}   ${fmtCount(d.input).padStart(8)}    ${pct(d.cacheHit).padStart(6)}   ${fmtCount(d.output).padStart(8)}   ${fmtCount(d.mainInput).padStart(8)}     ${fmtCount(d.sideInput).padStart(8)}`);
-  if (r.byDay.length > 1) L.push(`${'合计'.padEnd(10)}  ${String(tot.requests).padStart(5)}   ${fmtCount(tot.input).padStart(8)}    ${pct(tot.cacheHit / (tot.input || 1)).padStart(6)}   ${fmtCount(tot.output).padStart(8)}   ${fmtCount(tot.mainInput).padStart(8)}     ${fmtCount(tot.sideInput).padStart(8)}`);
+  if (r.byDay.length > 1) L.push(`${'合计'.padEnd(10)}  ${String(tot.requests).padStart(5)}   ${fmtCount(tot.input).padStart(8)}    ${pct(tot.cacheRead / (tot.input || 1)).padStart(6)}   ${fmtCount(tot.output).padStart(8)}   ${fmtCount(tot.mainInput).padStart(8)}     ${fmtCount(tot.sideInput).padStart(8)}`);
   L.push('');
   L.push(`按模型：${r.byModel.map((m) => `${m.model} 请求 ${m.requests} / 输入 ${fmtCount(m.input)} / 输出 ${fmtCount(m.output)}`).join('；') || '—'}`);
   L.push('');
