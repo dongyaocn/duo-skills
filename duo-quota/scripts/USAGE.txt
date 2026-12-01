@@ -13,7 +13,7 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
   node glm-quota.mjs usage [--days N=1] [--top K=8] [--json]
       Claude Code 主线自身的 token 消耗：扫 ~/.claude/projects/**/*.jsonl（含子代理），按 message.id 去重，按日 / 模型 / 会话汇总；零远端请求
   node glm-quota.mjs statusline [--install [--cron] | --uninstall [--cron] | --test | （缺省）info]
-      Claude Code 状态栏（零 token）：模型 · 本会话上下文条（stdin context_window）· 本会话/全机今日消耗（快照）· 🔑在用钥匙 claude/codex · ⛔触顶钥匙（窗口+重置时刻）· 账号级 ⚠⛔ 附注 · 快照时刻
+      Claude Code 状态栏（零 token）：模型 · 本会话上下文条（stdin context_window）· 本会话/全机今日消耗（快照）· 🔑在用钥匙 claude/codex（后跟所在账号 5h/周 窗口百分比；账号下多把钥匙时前缀「账号合计」——接口只给同账号全部钥匙的合计）· ⛔触顶钥匙（窗口+重置时刻）· 账号级 ⚠⛔ 附注（仅无在用钥匙的账号）· 快照时刻
       --install  写 ~/.claude/settings.json 的 statusLine={type:command, command:<安装副本>/statusline.sh, padding:0, refreshInterval:300}（首次安装前备份 settings.json.duo-statusline.bak）
       --cron     配合 --install 追加 crontab「3-59/10 * * * * statusline.sh --refresh」（避开整点）；配合 --uninstall 移除
       --test     用本机最新 transcript 拼两份模拟 stdin 跑一遍渲染（含 / 不含 context_window）

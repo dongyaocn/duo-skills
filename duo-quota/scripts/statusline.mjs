@@ -8,9 +8,11 @@
  * 版式（青色「 │ 」分段，一眼可分；COLUMNS < 150 自动紧凑，去掉目录 / 今日 / 账号预警段）：
  *   模型 │ 📁目录 │ ctx 进度条 │ 会话消耗 │ 今日消耗 │ 🔑在用钥匙 │ ⛔触顶钥匙 │ 账号预警 │ ⏱快照时刻
  *   🔑 段三层，以钥匙为准、账号为辅：
- *     ① 在用钥匙：claude（本进程 env 钥匙指纹对钥匙池）· codex（快照 quota.codex）——有探测 / 缓存证据才打 ✓ / ⛔
+ *     ① 在用钥匙：claude（本进程 env 钥匙指纹对钥匙池）· codex（快照 quota.codex）——有探测 / 缓存证据才打 ✓ / ⛔；
+ *        钥匙后跟所在账号的 5 小时 / 周 窗口百分比（需求方 2026-12-01 要求：在用钥匙直接列出 5h x% / 周 x%）；
+ *        账号下有多把钥匙时前缀「账号合计」——接口数字是同账号全部钥匙的合计，按钥匙拆分接口不提供
  *     ② 其余已触顶钥匙：⛔ + 哪个窗口 + 重置时刻（只列触顶的，健康的不占位）
- *     ③ 账号级 ⚠/⛔：暗色附注。额度接口按账号聚合、上限按钥匙执行——「账号周 100%」≠ 该账号下每把钥匙都被拒，
+ *     ③ 账号级 ⚠/⛔：暗色附注，只列没有在用钥匙的账号。额度接口按账号聚合、上限按钥匙执行——「账号周 100%」≠ 该账号下每把钥匙都被拒，
  *        可用性以 ①② 的钥匙状态为准（活体探测是唯一事实源，百分比不可当依据）
  *
  * 数据来源：
@@ -101,22 +103,38 @@ const keyMark = (k, snap) => {
   if (p && (p.status === 'network' || p.status === 'error')) return col('y', `${k.label}?`); // 探测本身失败，不能断定钥匙状态
   return k.label;
 };
+// 在用钥匙所在账号的 5 小时 / 周 窗口百分比。额度接口只有账号级口径（按账号聚合、上限按钥匙执行），
+// 挂在钥匙后只为定位「这把钥匙吃的是哪个账号的窗口」；⛔/⚠ 是账号窗口的预警，钥匙本身能否用仍看 ✓/⛔ 探测标记。
+function windowPct(q, k) {
+  const lim = ((q.accounts || []).find((x) => x.account === k.account)?.quota?.limits) || [];
+  const fmt = (l) => (l ? col(l.warn === 'full' ? 'r' : l.warn === 'warn' ? 'y' : 'dim', `${l.warn === 'full' ? '⛔' : l.warn === 'warn' ? '⚠' : ''}${l.percentage}%`) : col('dim', '—'));
+  const h = lim.find((l) => /小时/.test(l.label || ''));
+  const w = lim.find((l) => /周/.test(l.label || ''));
+  // 账号下有多把钥匙时，接口数字是该账号全部钥匙的合计（同账号每把钥匙查到的完全相同，按钥匙拆分接口不提供），
+  // 不是这把钥匙自己的窗口——加「账号合计」前缀，免得把别的钥匙烧掉的额度算到在用钥匙头上。
+  const multi = (q.keys || []).filter((x) => x.account === k.account).length > 1;
+  return h || w ? ` ${multi ? '账号合计' : ''}5h${fmt(h)}·周${fmt(w)}` : '';
+}
 function glmSegment(snap, envToken, compact) {
   if (!snap?.quota) return col('y', '🔑 快照未就绪');
   const q = snap.quota; const keys = q.keys || [];
   const byFp = (fp) => (fp ? keys.find((k) => k.fp === fp) : null);
   const fpEnv = envToken ? sha8(envToken) : null;
   const ck = byFp(fpEnv); const xk = byFp(q.codex?.fp);
-  const claude = ck ? keyMark(ck, snap) : envToken ? `池外(${fpEnv})` : col('dim', '未配置');
-  const codex = q.codex?.fp && q.codex.label !== '未配置' ? (xk ? keyMark(xk, snap) : `池外(${q.codex.fp})`) : col('dim', '未配置');
+  const inUse = (k) => `${keyMark(k, snap)}${windowPct(q, k)}`;
+  const claude = ck ? inUse(ck) : envToken ? `池外(${fpEnv})` : col('dim', '未配置');
+  const codex = q.codex?.fp && q.codex.label !== '未配置' ? (xk ? inUse(xk) : `池外(${q.codex.fp})`) : col('dim', '未配置');
   const parts = [`🔑claude:${claude} codex:${codex}`];
   const used = new Set([fpEnv, q.codex?.fp].filter(Boolean));
   const capped = keys.filter((k) => !used.has(k.fp)).map((k) => [k, capOf(k, snap)]).filter(([, c]) => c).map(([k, c]) => `${k.label}⛔${capText(c)}`);
   if (capped.length) parts.push(col('r', capped.join(' ')));
   if (!compact) {
+    // 账号级预警只列没有在用钥匙的账号（在用钥匙的窗口百分比已挂在钥匙后，不重复）
+    const shown = new Set([ck, xk].filter(Boolean).map((k) => k.account));
     const warn = []; const failed = [];
     for (const a of q.accounts || []) {
       if (a.quota?.error) { failed.push(a.account); continue; }
+      if (shown.has(a.account)) continue;
       for (const l of (a.quota?.limits || []).filter((x) => x.warn === 'warn' || x.warn === 'full').sort((x, y) => limitOrder(x) - limitOrder(y))) warn.push(`${a.account} ${shortLabel(l.label)}${l.warn === 'full' ? '⛔' : '⚠'}${l.percentage}%`);
     }
     if (warn.length) parts.push(col('dim', `账号 ${warn.join(' ')}`));
