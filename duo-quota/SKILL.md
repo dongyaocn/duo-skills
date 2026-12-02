@@ -2,7 +2,7 @@
 name: duo-quota
 description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、账号全部额度维度剩余量与重置时刻（⚠⛔ 预警）、主线 Claude Code 自身 token 消耗的本地 transcript 统计（usage）、Claude Code 状态栏常驻显示「本会话上下文 · 今日消耗 · GLM 在用钥匙及其账号 5h/周 窗口百分比 / 触顶钥匙」（statusline --install，零 token）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙 / 问主线烧了多少 token / 想在状态栏盯住余量时使用，派工前由 duo-dispatch 自动调用。
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # GLM 多钥匙额度池（duo-quota）
@@ -58,7 +58,7 @@ mkdir -p -m 700 ~/.config/duo && chmod 600 ~/.config/duo/glm-keys.toml
 1. **上限按【钥匙】执行，不按账号**：同账号下一把钥匙触顶、另一把照常 200。所以**逐钥匙探测，禁止按 account 去重**——早期按账号去重的版本探到第一把可用就停，codex 却继续用着触顶的那把，第四次启动仍 429。
 2. **活体探测是唯一事实源**：对 codex 实际使用的端点（`base_url` + `/responses`）发一条 `max_output_tokens: 16` 的极小请求；200 = 可用，429 响应体含「已达到 5 小时使用上限，YYYY-MM-DD HH:mm:ss 后可继续使用」或「每周/每月使用上限」——**重置时刻只在 429 响应体里**。
 3. **额度接口给账号级汇总，计量维度随套餐**：`GET /api/monitor/usage/quota/limit` 的 `limits[]` 有三种 `type`——团队 max 套餐是 `CREDIT_LIMIT`（额度点，带 `usage / currentValue / remaining` 绝对值，5 小时窗 + 周窗），个人 max 套餐是 `TOKENS_LIMIT`（只有 `percentage`，5 小时窗 + 周窗），`TIME_LIMIT` 是 MCP 月度次数。status 全部维度原样带出，≥80% 标 ⚠、≥100% 标 ⛔。**账号汇总 100% 时同账号仍可能有钥匙可用**（按成员/钥匙分摊执行，实测：团队账号周额度点 140,041/140,000 已满，团队-A 照常 200 而同账号另一把被「每周/每月使用上限」拒绝）——百分比是预警信号，可用性仍只认活体探测。
-4. **用量接口按账号聚合**：`GET /api/monitor/usage/model-usage?startTime&endTime` 对同账号的钥匙返回完全一致的调用数 / token 数——status 据此提示「标签错配」；请求头是 `Authorization: <raw token>`（无 Bearer 前缀）。
+4. **用量接口按账号聚合，分模型认 `modelDataList[].tokensUsage`**：`GET /api/monitor/usage/model-usage?startTime&endTime` 对同账号的钥匙返回完全一致的调用数 / token 数——status 据此提示「标签错配」；`totalUsage.*` 与 `modelDataList[].tokensUsage` 的逐小时求和都是 24 小时窗口，请求头是 `Authorization: <raw token>`（无 Bearer 前缀）。`modelDataList[].totalTokens` / `modelSummaryList[].totalTokens` 不是 24 小时口径，不能和窗口合计放同一行。
 5. **上限形态**：按钥匙的「5 小时使用上限」与「每周/每月使用上限」并存，周上限的重置时刻可能在数天后；全部不可用时 `pick` 退出码 2 并打印最早重置时刻与 `M H D Mon *` 一次性定时参数（重置后 2 分钟，避开 :00/:30）。
 
 ## 监听主线（Claude Code 自身）的消耗
@@ -89,7 +89,8 @@ glm-5.4 │ 📁app │ ctx ███░░░░░░░ 26% 135k/512k │ 会
 - **数据来源全部本地**：上下文取自 Claude Code 传给脚本的 stdin（`context_window.*`，老版本无此字段时读 transcript 尾部兜底）；会话 / 今日消耗与 GLM 钥匙状态取自快照 `~/.config/duo/quota-snapshot.json`（`quota-snapshot.mjs` = `status --json` + 探测缓存（只带当前钥匙池指纹）+ 今日 transcript 统计，不含 token）。
 - **刷新机制双保险**：crontab `3-59/10` 每 10 分钟刷快照（不带 `--probe`，零远端请求；✓/⛔ 靠 `status --probe` / `pick --apply` 写下的探测缓存，派工前 pick 一次即刷新）；状态栏发现快照超过 10 分钟也会后台拉起一次刷新（detached，不受状态栏脚本被取消影响；锁文件防并发），所以没装 cron 的机器也能用，只是首次渲染先显示「⏱快照生成中」。
 - **读法**：`ctx` 条 ≥60% 黄、≥85% 红（分母取 Claude Code 的 `context_window_size`）；`主线99%` = 全机今日输入里主线会话占比，接近 100% 说明重活没下放；在用钥匙后面**没有标记** = 快照里没有它的探测证据（既没探到可用也没缓存触顶），不是异常。
-- **安装只改两处**：`~/.claude/settings.json` 新增 `statusLine` 键（首次安装前备份 `settings.json.duo-statusline.bak`，600；其余键原样回写、不打印内容）与 crontab 追加一行（带 `# duo-quota: quota-snapshot` 标记，`--uninstall --cron` 对称移除）。Claude Code 保存 settings 即自动重载，无需重启；workspace 未信任时状态栏保持空白。
+- **安装只改两处**：`~/.claude/settings.json` 新增 `statusLine` 键（`command=bash <安装副本>/statusline.sh`，不依赖 x 位；首次安装前备份 `settings.json.duo-statusline.bak`，600；其余键原样回写、不打印内容）与 crontab 追加一行（同样 `bash` 调入口、带 `# duo-quota: quota-snapshot` 标记，`--uninstall --cron` 对称移除）。Claude Code 保存 settings 即自动重载，无需重启；workspace 未信任时状态栏保持空白。
+- **刷新也不依赖执行位**：状态栏发现快照过期时用当前 Node 显式跑 `quota-snapshot.mjs`，后台仍是 detached 新进程组；子进程启动失败挂上 `error` 监听后只跳过，本次继续用旧快照 / 首次显示「⏱快照生成中」。
 - 脚本必须退出码 0 且有输出，否则 Claude Code 把状态栏置空——渲染逻辑整体 try/catch 兜底为一行黄字；`COLUMNS` < 150 自动紧凑（去掉目录 / 今日 / 账号预警段）。
 
 ## 与 duo-dispatch 联动
@@ -116,6 +117,9 @@ glm-5.4 │ 📁app │ ctx ███░░░░░░░ 26% 135k/512k │ 会
 - **`--json` 模式下提示文案混进 stdout 会让下游 `JSON.parse` 炸** / 钥匙池权限提示原来走 `out()` 进 stdout，`quota-snapshot.mjs` 一碰到「提示：钥匙池文件权限」就解析失败 / `--json` 时一切提示走 stderr，stdout 只许是纯 JSON。
 - **状态栏 stdin 契约以官方文档为准，不信记忆** / 2.1.278 的 `context_window` 是顶层对象（`current_usage` 可能是数字也可能是 usage 对象），`prompt_cache.hit_ratio` 可直取；脚本退出码非 0 或无输出 Claude Code 直接把状态栏置空，且新更新触发时会取消仍在跑的脚本 / 渲染整体 try/catch 兜底为一行黄字；后台刷新必须 `detached` 新进程组，否则随状态栏脚本一起被取消。
 - **状态栏把账号级百分比当头条会误导**（2026-12-01 需求方实例）/ 首版 🔑 段先列「账号 周⛔100%」，读成「团队账号挂了」，实测是同账号下自己那把个人钥匙被周上限拒绝、同账号的团队钥匙仍 200 / 状态栏以钥匙状态为主（在用钥匙 → 触顶钥匙 → 账号附注），账号级只留 ⚠/⛔ 并注明「按账号聚合、按钥匙执行」；快照 `limits[].warn` 取值是 `ok|warn|full`，过滤必须写 `=== 'warn' || === 'full'`（真值过滤会把 0% 也列出来）。
+- **24h 用量合计和分模型对不上**（2026-12-02 现场实例）/ `totalUsage` 是 24 小时窗口合计，`modelSummaryList[].totalTokens` 与 `modelDataList[].totalTokens` 是另一个未确认周期（个人账号两口径相差 1.96 亿；团队窗口全 0 但这些字段却有数） / 分模型一律从 `modelDataList[].tokensUsage` 逐小时求和再降序展示；团队全零时不画分模型括号，`modelSummaryList.totalTokens` 不作 24 小时数字展示。
+- **`fetch failed` 看不出原因、偶发打印完不退出**（2026-12-02 现场实例）/ 底层连接失败只透出 TypeError 顶层消息；进程当时还有失败现场、不可复现的残留句柄，且 stdout 回调不能当作唯一退出依据 / 网络错误取 `error.cause.code`（没有 code 取 `cause.message`，再没有写「无原因码」）；输出等 stdout 回调确认 flush 后显式退出，另挂 300ms 不 ref 兜底；`DUO_QUOTA_DEBUG_EXIT=1` 只在 stderr 打句柄类型名（不含 token）。
+- **执行位丢失让状态栏整条消失**（2026-12-02 现场实例）/ git 里 `statusline.sh` 是 `100644`，skills 命令行重装/更新会抹掉安装时临时 chmod 的 x 位；直接 spawn 入口的异步 `error` 事件没监听，渲染进程崩溃，Claude Code 按约定把状态栏置空 / `statusLine.command` 与 crontab 都用 `bash <入口>`，状态栏后台刷新用当前 Node 直接跑快照脚本并监听 `error`；入口 shell 仍保留 nvm 定位和 stdin 透传，但 x 位不是契约。
 - **额度点主要折在 GLM-5.4，token 流水会指错「谁烧的」**（2026-12-04 盘点实例）/ 账号流水上 codex（Flash）占 87% 的 token，按 token 量判断会得出「codex 是大头」；把当天两个额度窗口的额度点消耗与逐小时用量联立，GLM-5.4 约 4～6 千 token 折 1 点、Flash 每个 token 便宜一个数量级以上，折成额度点主线约占 65%～96% / 判断「谁烧的」看额度点不看 token 流水；省额度先给主线瘦身（水位 18 万、每票换会话、重活交 codex），不是先压 codex。
 - **用量接口 model-usage 对较早日期段返回不可靠**（同上）/ 分模型合计对不上总数、过去两天的两行数字相同 / 只信近 24 小时与 `quota/limit` 的窗口值；跨天的用量分析用本地 transcript（`usage`），不拿远端用量接口拼。
 - **codex 日志末尾的 tokens used 不含大头**（plan-044 工单11 round 1 实例）/ 24 次会话日志里的 tokens used 合计 357 万，账号侧 Flash 近 24 小时用量却是 3.68 亿 / 估 codex 消耗看账号用量接口的近 24 小时值，日志里的数字只当下限参考。

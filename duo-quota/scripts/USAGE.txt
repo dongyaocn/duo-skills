@@ -15,11 +15,11 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
       v1.3.0 起按日表与会话表多两列「主线均上下文K」「子代理均上下文K」= 该侧输入 ÷ 该侧请求数（每次请求平均带多少上下文；主线这一列是水位与每步成本的直接读数，目标 15 万以内）
   node glm-quota.mjs statusline [--install [--cron] | --uninstall [--cron] | --test | （缺省）info]
       Claude Code 状态栏（零 token）：模型 · 本会话上下文条（stdin context_window）· 本会话/全机今日消耗（快照）· 🔑在用钥匙 claude/codex（后跟所在账号 5h/周 窗口百分比；账号下多把钥匙时前缀「账号合计」——接口只给同账号全部钥匙的合计）· ⛔触顶钥匙（窗口+重置时刻）· 账号级 ⚠⛔ 附注（仅无在用钥匙的账号）· 快照时刻
-      --install  写 ~/.claude/settings.json 的 statusLine={type:command, command:<安装副本>/statusline.sh, padding:0, refreshInterval:300}（首次安装前备份 settings.json.duo-statusline.bak）
-      --cron     配合 --install 追加 crontab「3-59/10 * * * * statusline.sh --refresh」（避开整点）；配合 --uninstall 移除
-      --test     用本机最新 transcript 拼两份模拟 stdin 跑一遍渲染（含 / 不含 context_window）
-      三件套：statusline.sh（入口，定位 nvm 的 node，stdin 透传）→ statusline.mjs（渲染）→ quota-snapshot.mjs（快照：status --json + 探测缓存 + 今日 transcript 消耗）
-      快照 ~/.config/duo/quota-snapshot.json（600，原子写）：crontab 每 10 分钟刷；状态栏发现快照 >10 分钟时也会后台拉起一次刷新
+      --install  写 ~/.claude/settings.json 的 statusLine={type:command, command:bash <安装副本>/statusline.sh, padding:0, refreshInterval:300}（首次安装前备份 settings.json.duo-statusline.bak）
+      --cron     配合 --install 追加 crontab「3-59/10 * * * * bash statusline.sh --refresh」（避开整点）；配合 --uninstall 移除
+      --test     未安装也能跑：用本机最新 transcript 拼两份模拟 stdin，直接渲染两行（含 / 不含 context_window）
+      三件套：statusline.sh（入口，定位 nvm 的 node，stdin 透传；command 用 bash 调用）→ statusline.mjs（渲染）→ quota-snapshot.mjs（快照：status --json + 探测缓存 + 今日 transcript 消耗）
+      快照 ~/.config/duo/quota-snapshot.json（600，原子写）：crontab 每 10 分钟刷；状态栏发现快照 >10 分钟时用当前 Node 后台刷新，启动失败只跳过、不让状态栏崩溃
 
 核心事实（2026-12-01 实测）：
   - 「5 小时使用上限」按【钥匙】执行，不按账号：同账号下一把触顶、另一把可用 → 逐钥匙探测，不按账号去重
@@ -37,3 +37,5 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
   claude   ~/.claude/settings.json env.ANTHROPIC_AUTH_TOKEN 与 ~/.zshrc 的 ANTHROPIC_AUTH_TOKEN 行（备份 *.duo-quota.bak）
 
 退出码：0 成功 / 1 配置或文件错误 / 2 无可用钥匙
+
+测试钩子：DUO_QUOTA_TEST_LEAK_HANDLE=1 只给自动化测试用，会在启动处挂一个不 unref 的定时器，验证输出 flush 后仍能确定性退出；离线测试在 duo-quota/scripts/tests/，用 node --test 运行。

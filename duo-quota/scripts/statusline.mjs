@@ -2,7 +2,7 @@
 /**
  * Claude Code 状态栏（duo-quota）：模型 · 目录 · 上下文 · 会话 / 今日消耗 · 🔑 GLM 钥匙 · 快照时刻
  *
- *   由 ~/.claude/settings.json 的 statusLine.command（statusline.sh 包装）调起；stdin = Claude Code 的会话 JSON，输出一行（ANSI 颜色）。
+ *   由 ~/.claude/settings.json 的 statusLine.command（bash statusline.sh 包装）调起；stdin = Claude Code 的会话 JSON，输出一行（ANSI 颜色）。
  *   零 token、零远端请求：退出码必须为 0 且有输出，否则 Claude Code 会把状态栏置空。
  *
  * 版式（青色「 │ 」分段，一眼可分；COLUMNS < 150 自动紧凑，去掉目录 / 今日 / 账号预警段）：
@@ -28,7 +28,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fmtCount } from './claude-usage.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -88,7 +88,10 @@ function triggerRefresh() {
   try {
     const lock = `${SNAP}.lock`;
     if (fs.existsSync(lock) && Date.now() - fs.statSync(lock).mtimeMs < 120_000) return;
-    spawn(path.join(HERE, 'statusline.sh'), ['--refresh'], { detached: true, stdio: 'ignore', env: process.env }).unref();
+    // 显式用当前 Node 跑快照脚本；异步 error 必须接住，否则执行位或文件缺失会让整条状态栏崩溃。
+    const child = spawn(process.execPath, [path.join(HERE, 'quota-snapshot.mjs'), '--max-age', '540', '--quiet'], { detached: true, stdio: 'ignore', env: process.env });
+    child.on('error', () => { /* 渲染优先：下次发现快照过期再试 */ });
+    child.unref();
   } catch { /* 刷新失败下次再试 */ }
 }
 
@@ -143,7 +146,7 @@ function glmSegment(snap, envToken, compact) {
   return parts.join(sep);
 }
 
-function render(input) {
+export function render(input) {
   const { data: snap, ageMs } = readSnapshot();
   if (!snap || ageMs > MAX_AGE_MS) triggerRefresh();
   const width = Number(process.env.COLUMNS) || 0;
@@ -172,9 +175,11 @@ function render(input) {
   return parts.join(sep);
 }
 
-try {
-  const line = render(readStdin());
-  process.stdout.write(`${line}\n`);
-} catch (e) {
-  process.stdout.write(`${col('y', `[duo-quota] 状态栏脚本异常：${String(e?.message || e).slice(0, 80)}`)}\n`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const line = render(readStdin());
+    process.stdout.write(`${line}\n`);
+  } catch (e) {
+    process.stdout.write(`${col('y', `[duo-quota] 状态栏脚本异常：${String(e?.message || e).slice(0, 80)}`)}\n`);
+  }
 }

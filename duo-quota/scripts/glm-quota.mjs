@@ -12,8 +12,8 @@
  *   usage   [--days N=1] [--top K=8] [--json]  Claude Code 主线自身的 token 消耗（本地 transcript 统计，零远端请求；含主线 / 子代理均上下文两列）
  *   statusline [--install [--cron] | --uninstall [--cron] | --test]
  *                                          Claude Code 状态栏：模型 · 本会话上下文 · 本会话/全机今日消耗 · GLM 账号余量快照（零 token）
- *                                          --install 写 ~/.claude/settings.json 的 statusLine（备份 *.duo-statusline.bak），--cron 再追加每 10 分钟刷快照的 crontab
- *   quota-snapshot.mjs / statusline.mjs / statusline.sh：状态栏的三件套（见各文件头），入口仍是本命令
+ *                                          --install 写 ~/.claude/settings.json 的 statusLine（command=bash statusline.sh，不依赖执行位；备份 *.duo-statusline.bak），--cron 再追加每 10 分钟刷快照的 crontab
+ *   quota-snapshot.mjs / statusline.mjs / statusline.sh：状态栏三件套（见各文件头），入口仍是本命令
  *
  * 铁律：token 值永不输出（只输出 sha256 前 8 位指纹）；token 只存在于钥匙池文件与目标配置文件。
  *
@@ -49,6 +49,9 @@ const LIMIT_NAME = { TOKENS_LIMIT: 'token', CREDIT_LIMIT: '额度点', TIME_LIMI
 const WARN_PCT = 80; // 账号额度百分比 ≥ 80% 标 ⚠，≥ 100% 标 ⛔
 const DEFAULT_MODEL = 'glm-5.3-flash';
 
+// 测试钩子：模拟无法靠事件循环自然排空的残留句柄；只给自动化测试用，正常命令不受影响。
+if (process.env.DUO_QUOTA_TEST_LEAK_HANDLE === '1') setInterval(() => {}, 60_000);
+
 // ---------- 参数 ----------
 const argv = process.argv.slice(2);
 const CMD = argv[0] && !argv[0].startsWith('-') ? argv[0] : 'status';
@@ -61,7 +64,9 @@ const SECRETS = new Set();
 const registerSecret = (t) => { if (t && String(t).length >= 16) SECRETS.add(String(t)); };
 const scrub = (s) => { let r = String(s); for (const t of SECRETS) r = r.split(t).join('<redacted>'); return r; };
 const out = (s = '') => process.stdout.write(scrub(s) + '\n');
-const die = (msg, code = 1) => { out(`错误：${msg}`); process.exit(code); };
+const finish = (code = 0) => process.stdout.write('', () => process.exit(code)); // 回调确认 stdout 交给系统，避免重定向时丢尾行
+class Quit extends Error { constructor(code) { super('duo-quota-exit'); this.code = code; } }
+const die = (msg, code = 1) => { out(`错误：${msg}`); throw new Quit(code); };
 const fp = (t) => crypto.createHash('sha256').update(String(t)).digest('hex').slice(0, 8);
 const fmtLocal = (iso) => iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(5, 19) : '—';
 const fmtCount = (n) => typeof n !== 'number' ? '—' : n >= 1e8 ? `${(n / 1e8).toFixed(2)}亿` : n >= 1e4 ? `${(n / 1e4).toFixed(0)}万` : String(n);
@@ -158,6 +163,11 @@ function writeClaudeToken(newToken) {
 }
 
 // ---------- 服务端 ----------
+const networkReason = (e) => {
+  const cause = e?.cause;
+  return cause?.code ? String(cause.code) : cause?.message ? String(cause.message) : '无原因码';
+};
+const fetchErrorText = (e) => `${String(e?.message || e)}（${networkReason(e)}）`;
 async function http(method, url, headers, body, timeoutMs = 30000) {
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeoutMs);
   try {
@@ -183,9 +193,7 @@ async function probe(token, model) {
     else if (r.http === 429) status = 'rate-limited';
     else if (r.http === 401 || r.http === 403) status = 'auth';
     return { status, http: r.http, code: err.code ?? r.json?.code ?? null, message, resetAt, checkedAt };
-  } catch (e) {
-    return { status: 'network', http: 0, code: null, message: String(e?.message || e), resetAt: null, checkedAt };
-  }
+  } catch (e) { return { status: 'network', http: 0, code: networkReason(e), message: fetchErrorText(e), resetAt: null, checkedAt }; }
 }
 const usageHeaders = (token) => ({ Authorization: token, 'Accept-Language': 'en-US,en', 'Content-Type': 'application/json' });
 async function quota(token) {
@@ -209,7 +217,7 @@ async function quota(token) {
         };
       }),
     };
-  } catch (e) { return { error: String(e?.message || e) }; }
+  } catch (e) { return { error: fetchErrorText(e) }; }
 }
 const fmtAbs = (n) => typeof n !== 'number' ? '—' : n.toLocaleString('en-US'); // 额度点 / 次数等绝对值用千分位原样显示
 const limitText = (l) => {
@@ -225,8 +233,14 @@ async function usage24h(token) {
     const r = await http('GET', `${CFG.usageBase}/api/monitor/usage/model-usage?startTime=${encodeURIComponent(fmt(start))}&endTime=${encodeURIComponent(fmt(end))}`, usageHeaders(token));
     const t = r.json?.data?.totalUsage;
     if (!t) return { error: `HTTP ${r.http}` };
-    return { calls: t.totalModelCallCount, tokens: t.totalTokensUsage, models: (t.modelSummaryList || []).map((m) => `${m.modelName} ${fmtCount(m.totalTokens)}`) };
-  } catch (e) { return { error: String(e?.message || e) }; }
+    // 分模型必须从逐小时数组重算；totalTokens 只是非 24h 周期的另一个口径，放进同一行会误导派工判断。
+    const models = (r.json?.data?.modelDataList || [])
+      .map((m) => ({ name: m.modelName, tokens: (m.tokensUsage || []).reduce((sum, value) => sum + Number(value || 0), 0) }))
+      .filter((m) => m.tokens > 0)
+      .sort((a, b) => b.tokens - a.tokens)
+      .map((m) => `${m.name} ${fmtCount(m.tokens)}`);
+    return { calls: t.totalModelCallCount, tokens: t.totalTokensUsage, models };
+  } catch (e) { return { error: fetchErrorText(e) }; }
 }
 
 // ---------- 探测状态缓存（按钥匙指纹 + 模型）----------
@@ -311,11 +325,12 @@ const toJson = ({ keys, codex, claude, model, rows, info }) => ({
 
 // ---------- Claude Code 状态栏 ----------
 const CRON_MARK = 'duo-quota: quota-snapshot';
-function statuslineCmd() {
+async function statuslineCmd() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const script = path.join(here, 'statusline.sh');
+  const statusCommand = `bash ${JSON.stringify(script)}`; // Claude Code 与重装副本都不应依赖 git 里没有的执行位
   const action = flag('install') ? 'install' : flag('uninstall') ? 'uninstall' : flag('test') ? 'test' : 'info';
-  const cronLine = `3-59/10 * * * * ${script} --refresh >/dev/null 2>&1 # ${CRON_MARK}`; // 避开 :00/:30 整点
+  const cronLine = `3-59/10 * * * * bash ${JSON.stringify(script)} --refresh >/dev/null 2>&1 # ${CRON_MARK}`; // 避开 :00/:30 整点
   const cronList = () => { try { return execSync('crontab -l 2>/dev/null', { encoding: 'utf8' }); } catch { return ''; } };
   const cronWrite = (text) => execSync('crontab -', { input: text });
   const readSettings = () => { if (!fs.existsSync(CFG.claudeSettings)) die(`${CFG.claudeSettings} 不存在`); try { return JSON.parse(fs.readFileSync(CFG.claudeSettings, 'utf8')); } catch { die('~/.claude/settings.json 不是合法 JSON，不做改动'); } };
@@ -331,7 +346,9 @@ function statuslineCmd() {
       ['模拟 stdin 含 context_window', { ...base, context_window: { context_window_size: 512000, used_percentage: 23.4, remaining_percentage: 76.6, current_usage: { input_tokens: 2000, cache_creation_input_tokens: 30000, cache_read_input_tokens: 88000, output_tokens: 1200 } }, prompt_cache: { hit_ratio: 0.91 } }],
       ['模拟 stdin 不含 context_window（transcript 尾部兜底）', base],
     ];
-    for (const [title, payload] of cases) { out(`--- ${title} ---`); out(execSync(`${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(here, 'statusline.mjs'))}`, { input: JSON.stringify(payload), encoding: 'utf8', env: { ...process.env, COLUMNS: '200' } }).trimEnd()); }
+    const { render } = await import(new URL('./statusline.mjs', import.meta.url));
+    process.env.COLUMNS = '200';
+    for (const [title, payload] of cases) { out(`--- ${title} ---`); out(render(payload)); }
     return;
   }
   if (action === 'info') {
@@ -348,9 +365,9 @@ function statuslineCmd() {
     const j = readSettings(); const prev = j.statusLine;
     const backup = `${CFG.claudeSettings}.duo-statusline.bak`;
     if (!fs.existsSync(backup)) { fs.copyFileSync(CFG.claudeSettings, backup); fs.chmodSync(backup, 0o600); } // 只在首次安装前备份一次，不覆盖更早的原始副本
-    j.statusLine = { type: 'command', command: script, padding: 0, refreshInterval: 300 };
+    j.statusLine = { type: 'command', command: statusCommand, padding: 0, refreshInterval: 300 };
     writeSettings(j);
-    out(`statusLine 已写入 ~/.claude/settings.json：command=${script} padding=0 refreshInterval=300（此前${prev ? `已有 statusLine：command=${prev.command}` : '无 statusLine'}；备份 ${path.basename(backup)}）`);
+    out(`statusLine 已写入 ~/.claude/settings.json：command=${statusCommand} padding=0 refreshInterval=300（此前${prev ? `已有 statusLine：command=${prev.command}` : '无 statusLine'}；备份 ${path.basename(backup)}）`);
     if (flag('cron')) {
       const list = cronList();
       if (list.includes(CRON_MARK)) out(`crontab 已有刷快照行，跳过`);
@@ -373,7 +390,7 @@ async function main() {
     if (JSON_OUT) out(JSON.stringify(r, null, 2)); else out(renderUsage(r, { top: Number(opt('top')) || 8 }));
     return;
   }
-  if (CMD === 'statusline') { statuslineCmd(); return; }
+  if (CMD === 'statusline') return await statuslineCmd();
   if (!['status', 'pick', 'switch', 'probe'].includes(CMD)) die(`未知命令 ${CMD}（status / pick / switch / usage / statusline）`);
   const keys = loadKeyring();
   const codex = readCodex();
@@ -427,7 +444,7 @@ async function main() {
       else out('全部钥匙不可用且无重置时刻（限流/鉴权/网络），稍后 --refresh 重探；鉴权失败请核对钥匙池 token。');
       if (others.length) others.forEach((r) => out(`  ! ${r.key.label}: HTTP ${r.probe.http} ${r.probe.code ?? ''} ${String(r.probe.message || '').slice(0, 80)}`));
     }
-    process.exit(2);
+    throw new Quit(2);
   }
 
   if (CMD === 'switch') {
@@ -446,4 +463,7 @@ async function main() {
   }
 }
 
-main().catch((e) => die(String(e?.stack || e)));
+main().then(() => finish()).catch((e) => {
+  if (e instanceof Quit) finish(e.code);
+  else { out(`错误：${scrub(String(e?.stack || e))}`); finish(1); }
+});

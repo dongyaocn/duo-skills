@@ -10,7 +10,7 @@
  *   - claude-usage.mjs collectUsage：今日全机 Claude Code transcript 消耗（零远端请求）
  * 落盘 ~/.config/duo/quota-snapshot.json（600，tmp + rename 原子写），锁文件防并发；
  * --max-age N：已有快照在 N 秒内则跳过（cron 与状态栏自刷新共用，幂等）。
- * 调用方：crontab 每 10 分钟 `statusline.sh --refresh`；状态栏发现快照过期时也会后台拉起一次。
+ * 调用方：crontab 每 10 分钟 `bash statusline.sh --refresh`；状态栏发现快照过期时用当前 Node 显式拉起一次。
  */
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,0 +1,121 @@
+{
+  "totalUsage": {
+    "totalModelCallCount": 0,
+    "totalTokensUsage": 0,
+    "modelSummaryList": [
+      {
+        "modelName": "GLM-5.4",
+        "totalTokens": 741086917,
+        "sortOrder": 1
+      },
+      {
+        "modelName": "GLM-5.3",
+        "totalTokens": 30022575,
+        "sortOrder": 2
+      },
+      {
+        "modelName": "GLM-5.3-Flash",
+        "totalTokens": 478948038,
+        "sortOrder": 3
+      }
+    ]
+  },
+  "modelDataList": [
+    {
+      "modelName": "GLM-5.4",
+      "sortOrder": 1,
+      "tokensUsage": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "totalTokens": 741086917
+    },
+    {
+      "modelName": "GLM-5.3",
+      "sortOrder": 2,
+      "tokensUsage": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "totalTokens": 30022575
+    },
+    {
+      "modelName": "GLM-5.3-Flash",
+      "sortOrder": 3,
+      "tokensUsage": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "totalTokens": 478948038
+    }
+  ]
+}
