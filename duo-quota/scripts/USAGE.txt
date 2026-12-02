@@ -38,4 +38,4 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
 
 退出码：0 成功 / 1 配置或文件错误 / 2 无可用钥匙
 
-测试钩子：DUO_QUOTA_TEST_LEAK_HANDLE=1 只给自动化测试用，会在启动处挂一个不 unref 的定时器，验证输出 flush 后仍能确定性退出；离线测试在 duo-quota/scripts/tests/，用 node --test 运行。
+测试钩子：DUO_QUOTA_TEST_LEAK_HANDLE=1 只给自动化测试用，会在启动处挂一个不 unref 的定时器，验证输出 flush 后仍能确定性退出；DUO_QUOTA_DEBUG_EXIT=1 退出前把句柄类型名写入 stderr（不含 token），用于不可复现挂住的现场诊断。离线测试在 duo-quota/scripts/tests/，用 node --test 运行。

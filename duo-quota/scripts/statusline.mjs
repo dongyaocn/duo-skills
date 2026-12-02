@@ -28,7 +28,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { fmtCount } from './claude-usage.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -88,7 +88,7 @@ function triggerRefresh() {
   try {
     const lock = `${SNAP}.lock`;
     if (fs.existsSync(lock) && Date.now() - fs.statSync(lock).mtimeMs < 120_000) return;
-    // 显式用当前 Node 跑快照脚本；异步 error 必须接住，否则执行位或文件缺失会让整条状态栏崩溃。
+    // 可执行文件本身拉不起来（ENOENT/EACCES）时 error 事件无监听会抛到进程级；快照脚本缺失只让子进程非零退出，不影响渲染。
     const child = spawn(process.execPath, [path.join(HERE, 'quota-snapshot.mjs'), '--max-age', '540', '--quiet'], { detached: true, stdio: 'ignore', env: process.env });
     child.on('error', () => { /* 渲染优先：下次发现快照过期再试 */ });
     child.unref();
@@ -175,7 +175,12 @@ export function render(input) {
   return parts.join(sep);
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// 符号链接安装时 argv[1] 是逻辑路径，ESM 的 import.meta.url 是真实路径；两侧都收敛到真实路径才不会静默不渲染。
+const isEntry = (() => {
+  try { return !!process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url); }
+  catch { return false; }
+})();
+if (isEntry) {
   try {
     const line = render(readStdin());
     process.stdout.write(`${line}\n`);

@@ -64,7 +64,22 @@ const SECRETS = new Set();
 const registerSecret = (t) => { if (t && String(t).length >= 16) SECRETS.add(String(t)); };
 const scrub = (s) => { let r = String(s); for (const t of SECRETS) r = r.split(t).join('<redacted>'); return r; };
 const out = (s = '') => process.stdout.write(scrub(s) + '\n');
-const finish = (code = 0) => process.stdout.write('', () => process.exit(code)); // 回调确认 stdout 交给系统，避免重定向时丢尾行
+// 诊断只写句柄类型名，让不可复现的挂住现场留下资源轮廓；不能把句柄对象序列化，避免泄出 token。
+const debugExitSummary = () => {
+  if (process.env.DUO_QUOTA_DEBUG_EXIT !== '1') return;
+  const resources = [...new Set(process.getActiveResourcesInfo())].join(',');
+  const handles = [...new Set(process._getActiveHandles().map((h) => h?.constructor?.name || typeof h))].join(',');
+  process.stderr.write(`DUO_QUOTA_DEBUG_EXIT resources=${resources || 'none'}; handles=${handles || 'none'}\n`);
+};
+const finish = (code = 0) => {
+  debugExitSummary();
+  let exited = false;
+  const quit = () => { if (!exited) { exited = true; process.exit(code); } };
+  // stdout 回调确认重定向时尾行已交给系统；不可复现的回调失联用不 ref 的兜底退出，残留句柄也无法拖住进程。
+  const fallback = setTimeout(quit, 300);
+  fallback.unref();
+  process.stdout.write('', () => { clearTimeout(fallback); quit(); });
+};
 class Quit extends Error { constructor(code) { super('duo-quota-exit'); this.code = code; } }
 const die = (msg, code = 1) => { out(`错误：${msg}`); throw new Quit(code); };
 const fp = (t) => crypto.createHash('sha256').update(String(t)).digest('hex').slice(0, 8);
