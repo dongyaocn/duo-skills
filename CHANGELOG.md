@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.14.5（2026-12-03）
+
+- duo-review 1.4.5 → 1.4.6（2026-12-03，pc-merchant-trace 工单03 经验回灌）：`references/lessons.md` 新增 7 条——审查与判读节 2 条（文件上传项 accept 词表须与后端镜像、镜头显式断言 accept 字符串——`setInputFiles` 绕过 accept 故冒烟不暴露；「报错给输入框加 X 类」只做红字文案不做 class 绑定 = 死样式，契约里每个加类 / 加属性要求配 class 计数或属性值断言）；演练脚本与断言节 1 条（「第 2 页与第 1 页不重叠」采集两页 id 集合做交集而非边界样本代理，退出码契约 `failed ? 1 : 0`）；前端与视觉验证节 2 条（编排方探针必须复制冒烟 fixture 的开关拨动三段式 快照 → 置位 → finally 还原；键盘走查 Tab 序列里 `type=date` 多站与切步焦点落 body 都是 Chrome 行为，记 INFO 不记硬 FAIL）；Git、worktree 与合入节 1 条（合并前主仓 run-all 会用旧版既有测试脚本撞新页面假红，ff 合并后必重跑作权威记录）；流程与归档节 1 条（验收代修触及交付文件集之外的文件须同轮回写报告改动清单与偏离说明）。
+- duo-dispatch 1.4.6 → 1.4.7（同日回灌）：`references/lessons.md` 新增 3 条（简报内容与契约节）——文件上传契约列后端 accept 词表 → 前端映射表并要求镜头断言 accept；弹层 / 向导类简报写死「弹层状态机三件」：切步焦点移入新步骤首字段、提交中禁止关闭并复位 submitting、写动作成功后回读 best-effort（否则回读失败显示为失败诱导重复提交）；契约里每个「加类 / 加属性」要求配可断言形态（testid / class 计数 / 属性值）。
+
 ## 1.14.4（2026-12-02）
 
 - duo-quota 1.2.1 → 1.2.2（状态栏 🔑 段：在用钥匙后直接列出所在账号的 `5h x%·周 x%`，需求方要求「正在使用的 key 的 5h x% / 周 x% 列出来」）：百分比是账号级窗口口径（额度接口按账号聚合、上限按钥匙执行），挂钥匙后只为定位「这把钥匙吃的是哪个账号的窗口」，≥80% ⚠ 黄、100% ⛔ 红；「账号 …」附注段只列没有在用钥匙的账号，不再重复；**账号下有多把钥匙时前缀「账号合计」**（需求方反馈「团队-A 数据不对，实际 5h 3% / 周 28%」后实测：`quota/limit` 对同账号每把钥匙返回完全相同的合计，`model-usage` / `tool-usage` 同样只有账号合计、模型接口不带 rate-limit 响应头——控制台按钥匙拆分的数字接口不提供，多钥匙账号的百分比不是在用钥匙自己的窗口）；头注释 / USAGE / SKILL.md 状态栏节同步。（2026-12-01）
