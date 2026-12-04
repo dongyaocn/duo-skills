@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.17.2（2026-12-05）
+
+- duo-sync 1.2.0 → 1.2.1：CHANGELOG 加节规则补顺序前置——加节前必先 fetch 并以远端顶节为准取节号（节号 = max(本地, 远端) +0.0.1）。实例：双机并发下本地按旧顶节 +0.0.1 加节，与另一台机器已发布的同号节撞车，stash pop 冲突后升节让位重排（1.16.5 → 1.17.1）。
+- 回灌来源：hsd-xinhuo 工单05 经验回灌推送撞号实战（2026-12-05）。
+
 ## 1.17.1（2026-12-05）
 
 - duo-review 1.5.0 → 1.5.1（lessons 回灌 2 条）：演练脚本与断言节——沙箱无解释器的语法类交付编排方冒烟必跑 php -l（stdin），grep/diff --check 抓不到结构括号缺失（实例：删死方法连带删相邻方法结束括号，自检全绿但 ParseError，门禁续跑补救；php -l 输出按文件逐条看，只 grep 计数会埋掉 3 个里的 1 个失败）；环境与工具节——提交信息禁 AI 字样的 grep 黑名单会把规范文件名 CLAUDE.md 误报，命中先查历史先例区分「改动对象提及」与「署名声明」。

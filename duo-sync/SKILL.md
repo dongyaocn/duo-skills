@@ -2,7 +2,7 @@
 name: duo-sync
 description: duo-skills 套件自身的多机迭代升级——pull 拉远端刷新本机安装 / push 提交回灌先 fetch 防分叉 / status 三方版本巡检；含 semver 纪律与双机并发约定
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # duo-skills 迭代升级（duo-sync）
@@ -60,7 +60,7 @@ metadata:
    - 经验回灌/文案修订 → **patch**：仅改受影响 skill 的 `metadata.version` 尾位
    - 新增 skill / 新增能力节 → **minor**：新 skill 的 version 起小版本，CHANGELOG 记节
    - 流程破坏性变更（改调用方式/删输入形态）→ **major**
-3. CHANGELOG.md 顶部加节：`## X.Y.Z（YYYY-MM-DD）` + 逐条变更（哪个 skill、什么改动）
+3. CHANGELOG.md 顶部加节：`## X.Y.Z（YYYY-MM-DD）` + 逐条变更（哪个 skill、什么改动）。**加节前必先 `git fetch origin` 并读远端 CHANGELOG 顶节取节号**（双机并发实测 2026-12-05：另一台机器先发了更高节，本地按旧顶节 +0.0.1 加节必撞号；节号 = max(本地顶节, 远端顶节) 之上 +0.0.1，撞号后需升节让位并 rebase 双保留）
 4. **push 前必 fetch**：`git fetch origin` 后若落后先 `git rebase origin/main`（另一台机器可能刚推过）
    - **套件级 tag 预检（push 之前，第 3 步 CHANGELOG 新节补完后做）**：取 CHANGELOG 顶节版本 `X.Y.Z`，`git tag -l "vX.Y.Z"` 已存在 → 该版本已发布过，同版本不得二次发布；把顶节升到新版本号（按第 2 步 semver 规则）后再继续
 5. `git push origin main`；失败（远端又有新提交）回到第 4 步，最多重试 2 次后停下报告分叉详情
