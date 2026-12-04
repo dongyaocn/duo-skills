@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.16.3（2026-12-04）
+
+- duo-review 1.4.11 → 1.4.12（lessons 回灌 1 条）：审查与判读节——Standards 字面核对被「阈值字面量存在」误导、条件条款（「满足 X 才 Y」）的行为级核对由 Spec 轴推演 X 不成立分支兜住，两轴矛盾读实际代码定案。
+- 回灌来源：hsd-xinhuo assess-auto-finish-recalc 工单02 验收实战（2026-12-04）。
+
 ## 1.16.2（2026-12-04）
 
 - duo-review 1.4.10 → 1.4.11（lessons 回灌 2 条）：审查与判读节 1 条——验收判读只 grep 前几行漏掉「未到达完成行」的崩溃，FAIL 优先假设 + rc 显式回显；演练脚本与断言节 1 条——断关联夹具假值被外键拦截（ERROR 1452）且 mysql 批处理静默停、夹具无效态产出假成功，改指真实主表行 + 每步 SELECT 验证 + 重放定性。
