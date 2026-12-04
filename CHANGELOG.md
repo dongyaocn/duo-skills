@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.16.4（2026-12-04）
+
+- 经验回灌（plan-044 工单 22、35 收官，2026-12-04 上午至下午实战，共 24 条）：`duo-review/references/lessons.md` 15 条——审查与判读 6 条（行号核对带语义断言且并列段逐段展开、核对输出自己带出凭据、预检放行参数盖过简报明文要求、「未复跑：没有产出文件」先查命令、只改报告的轮次用期望定稿逐字比对、卫生检查看被忽略的运行产物），演练脚本与断言 1 条（mvn 计时行不可能逐字复现），Git、worktree 与合入 3 条（受控变基前列全每个提交碰过的文件、变基中途的分支名看 `rebase-merge/head-name`、合入脚本断言对象分清本轮增量与合并带），环境与工具 4 条（`pipefail` 下 `grep -q` / `head` 的 SIGPIPE 与闸门脚本不接管道、写死的绝对路径整体替换、代理国外线路断时单条命令直连、主线被工具层限流卡住），流程与归档 1 条（`status.showUntrackedFiles=no` 下白名单分两步）；`duo-dispatch/references/lessons.md` 5 条（简报内容与契约：核对命令与小节骨架由编排方给、引用前轮规则原文照抄、核对输出块放全报告最后、凭据扫描命令用 `grep -P`、干跑落盘路径别写死轮次号）；`duo-test/references/lessons.md` 4 条——报告输出块复跑 3 条（没有产出文件先查命令、审查会话会动实施方落盘文件、期望定稿当验收判据）、启动与环境 1 条（主线被限流卡住时的恢复顺序）。
+- duo-review 1.4.12 → 1.4.13、duo-dispatch 1.4.10 → 1.4.11、duo-test 1.1.0 → 1.1.1（仅经验回灌，规则正文未动）。
+
 ## 1.16.3（2026-12-04）
 
 - duo-review 1.4.11 → 1.4.12（lessons 回灌 1 条）：审查与判读节——Standards 字面核对被「阈值字面量存在」误导、条件条款（「满足 X 才 Y」）的行为级核对由 Spec 轴推演 X 不成立分支兜住，两轴矛盾读实际代码定案。
