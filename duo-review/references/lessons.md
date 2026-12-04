@@ -226,6 +226,8 @@
 - **worktree 未挂载进容器时，「最终 HEAD 绿」取证用 cp 挂载 + md5 逐位一致 + 合并后复核 md5**（同上）/ worktree 在 WSL 本地 fs，docker 只挂主检出；跑一次全量会多生成服务端产物（T5 接口 xlsx），合并后再跑一次等于重复产废 / 分支两文件 cp 到主检出（不碰 index）跑一次全量 → 记录 md5 → 还原主检出 → ff 合并 → 核对主检出两文件 md5 与被测一致，作为「合并后 HEAD == 被测内容」的等价证据，不重复跑。
 - **合并前在主仓跑的 run-all 会用旧版既有测试脚本撞新页面假红，合并后必须重跑作权威记录**（同票 S16 214/1 → 215/216 实例）/ 合并前主仓 run-all S16 `214/1`，同分支版 `.sh` 临时挂载单跑却是 `215/0/1` / cp 挂载只覆盖交付文件，`tests/*.sh` 这类既有脚本不在挂载清单里，主仓仍是旧版 a11 断言「页面建设中」/ 合并前 run-all 只作参考，ff 合并后立即在主仓重跑一次并写进 ACCEPT 小节；需要合并前单套验证时临时 cp 分支版脚本并按路径还原。
 - 末位提交标题不合 `type(scope): description`，合入后再也改不了 / 实施方这一轮只读了补充说明，没看到提交格式 / 偶发 / 受控变基之后、快进合并之前，用 `git commit --amend -F <信息文件>` 只改提交信息（照常触发提交前钩子），核对树与作者不变，正文注明原标题。
+- **子模块仓的 worktree 只挂在该子模块仓下，主仓 `worktree list` 看不到它，第 7 步模板 `git -C <主仓库> worktree remove` 对它无效**（hsd-xinhuo assess-auto-finish-recalc 工单04 实例，2026-12-04）/ worktree 的 gitdir 在 `<主仓>/.git/modules/<子模块>/worktrees/`，归属子模块仓而非主仓 / 清理前 `git -C <子模块路径> worktree list` 核归属，再在该子模块仓执行 `worktree remove --force`；`ls ~/duo-worktrees/<仓库短名>/` 复核目录已空。
+- **完成报告按 DoD 路径落在主仓 `.scratch/<feature>/reports/`，实施 worktree 内没有**（同上实例）/ 子模块仓 worktree 无 `.scratch/`，codex 经 `--add-dir <主仓>/.scratch` 直接写主仓路径；验收第 1 步按「实施 worktree 内 …/reports/NN-report.md」拼路径 → No such file / 报告与四要素核对一律读主仓 `.scratch/<feature>/reports/NN-report.md`，不拼 worktree 路径。
 
 ## 环境与工具
 
@@ -259,6 +261,7 @@
 - **读 CLAUDE.md / README / 配置类文档同样先整文件 grep 凭据形态，只出行号**（pc-merchant-trace 工单01 验收实例，第三次失手）/ 验收子代理读后端仓 `CLAUDE.md` 取工程约定，L78 本地 docker 测试库连接示例含账号口令字面值，整段进入会话输出 / 「文档」也不默认安全：读前 `grep -nE 'password|passwd|-p[A-Za-z0-9]|MYSQL_PASSWORD|token=' <文件>` 只看行号，命中行用 `sed` 区间跳过；简报引用文档段落只给行号范围并标注「跳过 Lxx」。
 - **从 WSL 内再经 `wsl.exe` 内联 `~` / `$VAR=` 赋值失效，`git -C "$VAR"` 静默落到 cwd 的另一个仓**（pc-merchant-trace 工单02 worktree 清理核对实例，2026-12-02）/ Bash 工具本身已在目标发行版（同用户同 HOME），又套一层 `wsl.exe -d X -- bash -c 'WT=~/…; git -C "$WT" …'`——`WT` 为空（实测 `echo "[$X]"` → `[]`），三个 `git -C ""` 全落 cwd 的 app 仓，读数「看似有效实则查错仓」（HEAD 回了 app 仓提交号、分支列表空、`develop...duo/...` unknown）/ Bash 工具已在目标发行版时直接用绝对路径跑，不经 wsl.exe 二次封装；必须经 wsl.exe 时按 L204 写脚本文件 `wsl.exe -d X -- bash /tmp/x.sh`，变量在脚本内赋值；读到「分支不存在 / HEAD 不认识」先 `pwd` + `git rev-parse --show-toplevel` 核到底在哪个仓。
 - **codex 0.170 启动即预建空 `-o` 文件，「文件存在」不是三源核对通过信号**（pc-merchant-trace 工单03 实例，2026-12-02）/ `.duo-last-message.txt` 0 字节但 mtime 已是启动时刻——按「文件存在」判交付会拿空 last-message 冒充完成说明 / 三源核对以「`-o` 非空 + 进程已退出 + 分支 diff 非空」三条件齐为准，任一不齐按未完成处理，不进四步验收。
+- **把 docker-compose 长命令装进字符串变量再 `$DC …` 执行，报 `no such file or directory: docker-compose -f …` rc=127**（hsd-xinhuo assess-auto-finish-recalc 工单04 实例，2026-12-04）/ Bash 工具的 shell 是 zsh，不对未加引号的变量分词，`$DC exec …` 把整串当成一个命令名去找；报错文本恰是命令全文，看着像代跑脚本坏了 / 长命令封装用 shell 函数 `dc() { docker-compose -f … "$@"; }`（或 bash 数组），代跑命令块里不用字符串变量装命令；rc=127 且报错文本就是命令全文时先查这一点。
 
 ## 流程与归档
 
