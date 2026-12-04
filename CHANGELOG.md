@@ -2,6 +2,13 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.16.0（2026-12-04）
+
+- **duo-test 1.0.0 → 1.1.0（测试用例文档交付——大厂 QA 规范）**：新增交付物「测试用例文档」——任务单条目即用例源数据，按字段规范补齐（用例编号 `<模块>-<功能>-<三位序号>` / 优先级 P0-P3 / 前置条件 / 测试步骤 / 输入数据 / 预期结果 / 边界分类六枚举 / 关联需求 / 实际结果 / 测试结论），验收执行回填后由新增 `scripts/gen-test-case-html.mjs` 渲染大厂排版规范 HTML（封面 / 修订记录 / 覆盖统计 / 用例明细；黑体标题 / 宋体正文小四 / Times New Roman 西文 / 1.5 倍行距 / A4 页边距 2.54cm·3.17cm，固定浅色打印版式；.docx 交付经 Word 另存或 office-mcp 转换）。新增 `references/test-case-doc.md`：字段逐列定义、覆盖基线六条（正例+无效等价类+权限负例、上限恰值两侧、状态门禁两态、资金对账、端到端走查、清理对称复核）、排版规范表、生成与校验；生成器内置校验（编号格式 / 优先级与边界枚举 / 预期结果「正常 / 正确」空话零容忍，命中报错退出行号——编排方样例「total 正确」即被抓出实测）。铁律新增「测试用例文档是入库资产」。
+- duo-dispatch 1.4.9 → 1.4.10（lessons 回灌 4 条）：演练脚本与造数节 3 条——INSERT 自验 `ROW_COUNT()` 跨连接恒 -1（改唯一键 COUNT 回查）；点击后即时 isVisible/count 断言对 Vue 异步渲染必假失败（改 `locator.waitFor` 等待式）；CSV 夹具尾随换行被 PhpSpreadsheet reader 读成空数据行（末行不带尾换行 + contains 宽松口径兜底）。环境与部署节 1 条——fastadmin 项目容器 CLI 直 require `vendor/autoload.php` 必 Fatal（模板断言走 python3 zipfile / 导入夹具走 CSV，代跑块先实测再落笔）。
+- duo-review 1.4.8 → 1.4.9（lessons 回灌 1 条）：演练脚本与断言节——取证管道「长跑脚本 | grep | head」SIGPIPE 杀掉脚本吞掉 cleanup（一律先落盘再 grep；孤儿按前缀清点归零后才跑下一套件）。
+- 回灌来源：pc-merchant-trace 工单04 / 07 并行派工与冒烟三轮实战（2026-12-04）。
+
 ## 1.15.0（2026-12-04）
 
 - **新增 `duo-test` 1.0.0（高级测试工程师——验收取证执行）**：把 duo-review 四步验收的取证执行交出去，不占编排方主线上下文。离线取证（复跑报告输出块、回查行号、契约对照、审清理语句、造负例跑干跑）交 codex 独立会话；在线取证（实跑、库快照比对、接口实测、浏览器走查）交全新上下文的子代理；编排方只读 ≤40 行摘要卡并裁决。带三个脚本：`run-verifier.sh`（取证会话启动器，网络三档——默认离线 / 只放行本机 / 全开，另可开浏览器工具）、`rerun-report-blocks.py`（报告输出块独立复跑，输出路径硬隔离，写不到实施方的落盘文件；一个块都没识别到按错误退出）、`card-check.sh`（摘要卡自检：行数、结论行、凭据形态）。codex 连本机库与浏览器的开法、边界与实测事实见 `duo-test/references/executor-runtime.md`（codex-cli 0.170.0：只放行本机靠受控网络代理，外网被拦；浏览器工具要求工作目录被 codex 信任，首次会往 `~/.codex/config.toml` 写一条信任记录，启动器要求先取得用户同意）。

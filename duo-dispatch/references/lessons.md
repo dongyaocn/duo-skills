@@ -135,6 +135,9 @@
 - **分页缺省契约按「每个参数独立缺省」写，并配两条单参镜头**（同上实例，验收代修 ③）/ r1 修复把「仅传 page」时的 list_rows 夹成 1（两参联合判定后原值透传）/ 契约表写明 page 默认 1、list_rows 默认 20（上限 50 由服务层夹紧）、互相独立；验收加「仅 page → 默认页长」「仅页长 → 第 1 页」两条断言。
 - **非 XHR 请求下 TP index 模块 `error()` 返回 HTML 提示页**（同上实例 a10 SKIP 姿势）/ 裸调期望 JSON 的拒绝镜头拿到「温馨提示」HTML，解析炸 / 期望 JSON 的调用一律带 `X-Requested-With: XMLHttpRequest`；SKIP 条件化姿势见 duo-review「演练脚本与断言」同条。
 - **内联 `trap` 含 `'"'"'` 引号错位会吞掉还原语句**（同上实例）/ 还原语句被 shell 拆坏，fixture 临时置位（trace_enabled / 额度 / 权限 557）残留 / 临时置位的 trap 一律写函数 `restore(){ …; }; trap restore EXIT`，跑后逐项核对称。
+- **INSERT 自验用 `SELECT ROW_COUNT()` 跨连接恒 -1**（pc-merchant-trace 工单04 冒烟 r1 实例，37 处同犯）/ 脚本的 `q` 助手每次 `docker exec` 新起 mysql 连接，`ROW_COUNT()` 在新连接无前序语句恒返回 -1，INSERT 实际全部成功却被自验判死（data 真实入库可证）/ 自验一律改 `SELECT COUNT(*) FROM <表> WHERE <本行唯一键>`（同 shot 脚本先例），或单连接内 `INSERT ...; SELECT ROW_COUNT();` 经同一 `sh -c` mysql 会话执行。
+- **点击后即时 `isVisible/count` 断言对 Vue 异步渲染必假失败**（pc-merchant-trace 工单07 验收代修实例）/ shot 脚本自写 `assertVisible` 用 `locator.count()>0 + isVisible()` 即时检查，`click` 后 Vue 的 `v-if` 渲染在下一微任务，同步查 DOM 必空——探针加 800ms 等待就 PASS，脚本却 FAIL / 断言一律等待式：`locator.waitFor({ state:'visible', timeout:5000 })`；项目内已有 `waitForSelector(':not([v-cloak])')` 先例，自写助手不得退化回即时检查。
+- **CSV 夹具尾随换行被 PhpSpreadsheet Csv reader 读成空数据行**（同票冒烟 r2 实例）/ `printf '...\n'` 的文件末换行被 reader 当作第 N+1 数据行，空行全死于「产品类型无效」，行号整体错位、failed 计数虚高（4 行被读成 6 行）/ 夹具末行不带尾换行（`import_row` 拼接、末行 `printf '%s'`），同时 msg/failed 断言用 contains 宽松口径过滤空 reason 行兜底。
 
 ## 实施方与 Codex 沙箱
 
@@ -163,6 +166,7 @@
 - **简报环境教训必含"登录通路实测"条目**（同上工单01 实例） / 账号文档密码会过期（文档口径与库内实际不一致，且该系统登录为明文比对），断言脚本登录段一跑就死，且早期失败会连环暴露 cleanup 引用未建备份表等次生问题 / 简报环境教训写明"实跑断言前先单发登录请求验通路"，登录凭据从库内实测取得而非照抄文档；脚本登录失败路径不得触发引用未建资产的清理段（清理段对备份表做存在性判断）
 - **清理外部存储里的测试对象：先只读预检、再小批试删；凭据按「段内特征键」定位**（plan-043 收官实例）/ 配置文件里同名配置段出现两次（`aliyun:` 既是 AI 平台也是对象存储），按段名取凭据会取错；应用密钥通常只有上传权限，DELETE 全部 403 / 先跑不修改的 plan（逐键 HEAD），再对少量键试删；取凭据时加「段内必须同时含某特征键」的条件；被拒就逐键留证并报告，不要换成别的环境（如生产）的密钥去试。
 - 想只试算启动脚本的前置断言，结果整个脚本跑了起来，会话被提前启动 / 直接 `bash 脚本 | head -1`，管道到 head 并不阻止脚本继续执行 / 脚本没有「只校验」的模式 / 试算只跑断言那几行（单独抽出来执行），启动类脚本一律用后台方式整体跑。
+- **fastadmin 项目容器 CLI 直 require `vendor/autoload.php` 必 Fatal**（pc-merchant-trace 工单07 派工前实测，2026-12-04）/ composer files 段的 `karsonzhang/fastadmin-addons/src/common.php` 依赖框架运行时（ROOT_PATH / `think\Route`），脱离 Web 上下文直接 Fatal——「php -r + PhpSpreadsheet 造/读 xlsx」类代跑命令全部不成立 / 模板断言走 python3 zipfile 读 `xl/sharedStrings.xml`（或容器 unzip），导入夹具用 CSV 走同一 `createReaderForFile` 入口；写代跑块前先在容器实测 require 一次再落笔。
 
 ## 并行与流水线
 

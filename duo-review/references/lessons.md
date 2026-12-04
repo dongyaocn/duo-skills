@@ -124,6 +124,7 @@
 - **挂载实施版文件做冒烟，清单按 `git diff --name-only <base>..<branch>` 全量取**（同上实例 r3）/ 漏挂 `Wanlshop.php` → 403 文案断言假阴性（`You have no permission` 是 develop 旧文案），像代修回归 / 清单由命令生成，`cp` 后 md5 对照 worktree 权威版；还原逐一 `git checkout -- <path>` + `rm` 新增文件（L190 同条纪律）。
 - **curl `-F` 成对数组 + `--` 分隔、`"'"` 拼接两类脚本自伤**（同上实例 r1）/ 自封装助手没 `shift` 掉 `--` 致 `goods_ids` 被 curl 当选项丢弃；`"'"` 拼接在 `$(...)` 内被吃括号 → SyntaxError / 反馈给可复制助手模板（`for kv in "$@"` 逐对追加、`python3 -c … "$arg"` 传参），验收时先按 `bash -n` + 最小夹具冒烟定位到层。
 - **「第 2 页与第 1 页不重叠」别用边界样本代理，采集两页 id 集合做交集**（同票 Spec N-9 + T1 实例）/ 脚本以「第 2 页含 P02/P03 且不含 P01/P17」代替集合比对，页长或排序稍变即失真；退出码用失败条数 / 边界代理只能证明两个样本不在同页；`process.exit(failed)` 让 ≥2 条失败与 STALE=2 混淆 / 两页各 `$$eval` 采集 `data-id` 数组，断言交集 = 0 且两页行数都等于页长；退出码契约写死 `failed ? 1 : 0`。
+- **取证管道 `长跑脚本 | grep | head` 会 SIGPIPE 杀掉脚本、吞掉 cleanup**（pc-merchant-trace 工单04 冒烟实例，2026-12-04 验收方自担）/ `head -40` 拿够即关管道 → grep 收 SIGPIPE → bash 写 stdout 得 SIGPIPE 默认终止，演练脚本死在造数段——cleanup 未执行，留 2 条宿主批次孤儿污染下一票 STALE 检查 / 长跑脚本取证一律先落盘再 grep（`> /tmp/x.log 2>&1` 后查文件），绝不接 head；孤儿按脚本前缀清点归零后才跑下一套件，事故记工单 Comments。
 
 ## 后端框架与数据库
 
