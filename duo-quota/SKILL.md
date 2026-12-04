@@ -2,7 +2,7 @@
 name: duo-quota
 description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、账号全部额度维度剩余量与重置时刻（⚠⛔ 预警）、主线 Claude Code 自身 token 消耗的本地 transcript 统计（usage）、Claude Code 状态栏常驻显示「本会话上下文 · 今日消耗 · GLM 在用钥匙及其账号 5h/周 窗口百分比 / 触顶钥匙」（statusline --install，零 token）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙 / 问主线烧了多少 token / 想在状态栏盯住余量时使用，派工前由 duo-dispatch 自动调用。
 metadata:
-  version: "1.2.2"
+  version: "1.3.0"
 ---
 
 # GLM 多钥匙额度池（duo-quota）
@@ -13,7 +13,7 @@ metadata:
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs status --probe      # 看全部钥匙：逐钥匙活体探测 + 每账号全部额度维度（剩余量/重置时刻/⚠⛔）
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs pick   --apply      # 派工前：探测 + 自动切 codex（退出码 2 = 全部不可用）
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs switch --to <label> # 手动切到指定钥匙
-node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs usage [--days 3]    # 主线 Claude Code 自己烧了多少：本地 transcript 统计（零远端请求）
+node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs usage [--days 3]    # 主线 Claude Code 自己烧了多少：本地 transcript 统计（零远端请求；含主线 / 子代理均上下文）
 node ~/.claude/skills/duo-quota/scripts/glm-quota.mjs statusline --install --cron  # 一次性：装 Claude Code 状态栏（上下文 · 今日消耗 · GLM 钥匙状态）+ 每 10 分钟刷快照
 ```
 
@@ -63,11 +63,18 @@ mkdir -p -m 700 ~/.config/duo && chmod 600 ~/.config/duo/glm-keys.toml
 
 ## 监听主线（Claude Code 自身）的消耗
 
-主线架构师会话是最大的 token 消耗源（2026-12-01 实测：本机当日 1.55 亿输入 token，主线一个会话占 6309 万，缓存命中 97%——成本 ≈ 上下文体积 × 轮数）。GLM 侧查不到「这一把钥匙还剩多少」（额度接口只有账号汇总），所以分三层：
+主线架构师会话是最大的 token 消耗源，更是额度点的大头（2026-12-01 实测：本机当日 1.55 亿输入 token，主线一个会话占 6309 万，缓存命中 97%——成本 ≈ 上下文体积 × 轮数）。2026-12-04 盘点（近 8 天，本地 transcript）：17,762 次响应、输入 37.3 亿 token（缓存命中 98.4%）；主线 ：子代理输入 = 29.0 亿 ：8.4 亿，主线每次请求平均带 29 万 token 上下文、子代理 10.7 万；最大的一个会话跑 2.5 天、5,331 次响应、压缩 21 次；4 个会话占约九成输入；触顶报错 71 次（64 次五小时上限、7 次周上限）。GLM 侧查不到「这一把钥匙还剩多少」（额度接口只有账号汇总），所以分三层：
 
 1. **账号余量**：`status` 看每个账号全部维度的剩余量与重置时刻（⛔/⚠ 标记）；派工前 `pick --apply` 逐钥匙确认。Claude Code 实际走哪把钥匙——实测推断：`~/.claude/settings.json` 的钥匙已周触顶（5.4 与 flash 均 429）而本会话照常运行 ⇒ 生效的是 `~/.zshrc` 的 env 值（shell env 优先，settings.json 的 `env` 同名键不覆盖）；要看会话真正在用哪把，以 `status` 的「claude(env)」列为准。
-2. **主线已烧多少**：`usage [--days N]` 扫本地 transcript（`~/.claude/projects/**/*.jsonl`，含子代理），按 message.id 去重后汇总到日 / 模型 / 会话，给出输入总量、缓存命中率、主线:子代理占比——零远端请求、零 token。缓存命中率低或主线占比接近 100% 就是「上下文太肥、重活没下放」的信号。
-3. **少烧的架构规则**（duo 套件既有约定，比监听更根本）：每票换会话（duo-review / duo-dispatch 收口联动）；主线上下文水位闸门（duo-review 铁律）；通读长日志 / 跨仓盘点一律派子代理，回传只要「结论落盘 + 定位回传」；验收这类重流程可整段交给全新上下文的子代理执行，主线只收摘要卡。
+2. **主线已烧多少**：`usage [--days N]` 扫本地 transcript（`~/.claude/projects/**/*.jsonl`，含子代理），按 message.id 去重后汇总到日 / 模型 / 会话，给出输入总量、缓存命中率、主线:子代理占比，以及「主线均上下文K」「子代理均上下文K」两列（v1.3.0：每次请求平均带多少上下文 = 该侧输入 ÷ 该侧请求数；主线这一列是水位与每步成本的直接读数，目标从 29 万降到 15 万以内）——零远端请求、零 token。缓存命中率低或主线占比接近 100% 就是「上下文太肥、重活没下放」的信号。
+   **额度点归因（2026-12-04 实测）**：把当天两个额度窗口的额度点消耗与逐小时用量联立反推——GLM-5.4 约 4～6 千 token 折 1 点，Flash 每个 token 便宜一个数量级以上；账号流水上 codex（Flash）占 87% 的 token，折成额度点却是主线（GLM-5.4）约占 65%～96%（约九成）；一个 5 小时窗约够主线走 700～1000 步（官方折算公式未公开，由当天两个额度窗口反推）。判断「谁烧的」看额度点，不看 token 流水。
+3. **少烧的架构规则（硬规则，2026-12-04 用户同意；比监听更根本）**：
+   - **水位 18 万**：主线上下文到 18 万、或已经压缩过一次 → 先 `/duo-handoff` 交接，换新会话再干活（duo-review「主线成本闸门」；水位用状态栏 `ctx` 条盯）；
+   - **每票换会话**：每张工单收口后换会话（duo-review / duo-dispatch 收口联动）；
+   - **索引只留钩子**：MEMORY.md 索引每条只留一句钩子，超长条目的内容迁入各自记忆文件按需读——索引每次请求都在上下文里；
+   - **关零调用插件**：按本地 transcript 统计各 MCP / 插件的调用次数，统计期内零调用的从主线停用（插件清单每次请求都占上下文；保留哪些按项目定，可逆）；
+   - **推理档位 high**：主线推理档位 max → high（用户级 `~/.claude/settings.json` 的 `effortLevel` 是默认档、`maxEffortLevel` 是上限）；裁决类步骤允许临时调高，写进交接文档；
+   - **重活下放**：通读长日志 / 跨仓盘点一律派子代理，回传只要「结论落盘 + 定位回传」；验收、审查主张的核实交 codex 独立会话，在线取证交全新上下文的子代理，主线只读 ≤40 行摘要卡、不读大文件、不操作浏览器。
 
 ## Claude Code 状态栏（常驻监听，零 token）
 
@@ -109,3 +116,7 @@ glm-5.4 │ 📁app │ ctx ███░░░░░░░ 26% 135k/512k │ 会
 - **`--json` 模式下提示文案混进 stdout 会让下游 `JSON.parse` 炸** / 钥匙池权限提示原来走 `out()` 进 stdout，`quota-snapshot.mjs` 一碰到「提示：钥匙池文件权限」就解析失败 / `--json` 时一切提示走 stderr，stdout 只许是纯 JSON。
 - **状态栏 stdin 契约以官方文档为准，不信记忆** / 2.1.278 的 `context_window` 是顶层对象（`current_usage` 可能是数字也可能是 usage 对象），`prompt_cache.hit_ratio` 可直取；脚本退出码非 0 或无输出 Claude Code 直接把状态栏置空，且新更新触发时会取消仍在跑的脚本 / 渲染整体 try/catch 兜底为一行黄字；后台刷新必须 `detached` 新进程组，否则随状态栏脚本一起被取消。
 - **状态栏把账号级百分比当头条会误导**（2026-12-01 需求方实例）/ 首版 🔑 段先列「账号 周⛔100%」，读成「团队账号挂了」，实测是同账号下自己那把个人钥匙被周上限拒绝、同账号的团队钥匙仍 200 / 状态栏以钥匙状态为主（在用钥匙 → 触顶钥匙 → 账号附注），账号级只留 ⚠/⛔ 并注明「按账号聚合、按钥匙执行」；快照 `limits[].warn` 取值是 `ok|warn|full`，过滤必须写 `=== 'warn' || === 'full'`（真值过滤会把 0% 也列出来）。
+- **额度点主要折在 GLM-5.4，token 流水会指错「谁烧的」**（2026-12-04 盘点实例）/ 账号流水上 codex（Flash）占 87% 的 token，按 token 量判断会得出「codex 是大头」；把当天两个额度窗口的额度点消耗与逐小时用量联立，GLM-5.4 约 4～6 千 token 折 1 点、Flash 每个 token 便宜一个数量级以上，折成额度点主线约占 65%～96% / 判断「谁烧的」看额度点不看 token 流水；省额度先给主线瘦身（水位 18 万、每票换会话、重活交 codex），不是先压 codex。
+- **用量接口 model-usage 对较早日期段返回不可靠**（同上）/ 分模型合计对不上总数、过去两天的两行数字相同 / 只信近 24 小时与 `quota/limit` 的窗口值；跨天的用量分析用本地 transcript（`usage`），不拿远端用量接口拼。
+- **codex 日志末尾的 tokens used 不含大头**（plan-044 工单11 round 1 实例）/ 24 次会话日志里的 tokens used 合计 357 万，账号侧 Flash 近 24 小时用量却是 3.68 亿 / 估 codex 消耗看账号用量接口的近 24 小时值，日志里的数字只当下限参考。
+- **主线的推理档位可能是模型默认的 max**（2026-12-04 实例）/ 没设档位时按模型默认跑；盘点里主线的输出思考约 65%、工具入参约 34%、写给用户的正文约 1% / 设置键是 `effortLevel`（默认档）与 `maxEffortLevel`（上限），在用户级 `~/.claude/settings.json`；主线默认 high，裁决类步骤允许临时调高并写进交接文档。

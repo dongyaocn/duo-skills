@@ -9,7 +9,7 @@
  *                                          --apply 切换 codex 配置（--tool claude 改 settings.json/.zshrc，重启会话生效，须用户明确要求）
  *                                          全部不可用：退出码 2，并打印最早重置时间与建议的一次性定时参数
  *   switch  --to <label> [--tool codex|claude]   手动切到指定钥匙
- *   usage   [--days N=1] [--top K=8] [--json]  Claude Code 主线自身的 token 消耗（本地 transcript 统计，零远端请求）
+ *   usage   [--days N=1] [--top K=8] [--json]  Claude Code 主线自身的 token 消耗（本地 transcript 统计，零远端请求；含主线 / 子代理均上下文两列）
  *   statusline [--install [--cron] | --uninstall [--cron] | --test]
  *                                          Claude Code 状态栏：模型 · 本会话上下文 · 本会话/全机今日消耗 · GLM 账号余量快照（零 token）
  *                                          --install 写 ~/.claude/settings.json 的 statusLine（备份 *.duo-statusline.bak），--cron 再追加每 10 分钟刷快照的 crontab

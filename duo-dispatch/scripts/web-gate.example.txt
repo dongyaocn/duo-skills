@@ -1,0 +1,25 @@
+# 静态闸门的规则清单示例（web-gate.mjs --rules）。格式：路径 :: 期望（>=N 或 =N）:: 正则
+# 每条对应简报里一条能脚本化的硬要求；改简报时同步改这里。清单放编排方的 .scratch/<feature>/tmp/，不送进实施 worktree。
+# 下面是 Vue + Element Plus 前端项目（填答页 + 矩阵组件）的示例，路径按你的仓库改。# 开头的行是注释。
+# 1 矩阵组件必须 import（它不是全局组件）
+src/views/evaluation/components/EvaluationFillMatrix.vue :: >=1 :: import\s+EvaluationMatrixTable\s+from
+# 2 modelVersion 每次作答变化加 1
+src/views/evaluation/fill/workbench.vue :: >=1 :: modelVersion\.value\s*(\+=\s*1|\+\+|=\s*modelVersion\.value\s*\+\s*1)
+# 3 saveFailed 成功后复位
+src/views/evaluation/fill/workbench.vue :: >=1 :: saveFailed\.value\s*=\s*false
+# 4 不再把不带维度的问题写死当成意见建议
+src/views/evaluation/fill/workbench.vue :: =0 :: item\.kind === 'SUGGESTION'
+# D3 离开确认：hash 路由下不随 hashchange 关闭；两个守卫都要有
+src/views/evaluation/fill/workbench.vue :: >=1 :: closeOnHashChange:\s*false
+src/views/evaluation/fill/workbench.vue :: >=1 :: onBeforeRouteUpdate\(
+# 9 40104 不改本地状态
+src/views/evaluation/fill/confirm.vue :: =0 :: status\s*=\s*['"]SUBMITTED['"]
+# 10 网络异常不原样显示英文 message
+src/views/evaluation/fill/confirm.vue :: =0 :: \breturn message\b
+# 12 综合排序列的包裹层只在 rowDraggable 为真时渲染
+src/views/evaluation/components/EvaluationMatrixTable.vue :: =0 :: <div\s+class="matrix-rank-cell">
+# 11 拖拽：组件卸载时组件根与 document 两处 mouseup 监听都要摘
+src/views/evaluation/components/EvaluationMatrixTable.vue :: >=2 :: removeEventListener\(\s*['"]mouseup['"]
+# 14 对照表外的新文字
+src/views/evaluation/components/EvaluationFillMatrix.vue :: =0 :: 还没有被评价对象。
+src/views/evaluation/fill/workbench.vue :: =0 :: 填答研判表 ·

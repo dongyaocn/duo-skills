@@ -7,7 +7,8 @@
  * 数据源：~/.claude/projects/<项目>/<会话>.jsonl（含子代理 sidechain 记录），每行一条消息，assistant 行带
  *         message.usage { input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens }
  * 口径：① 按 message.id 去重——流式输出同一条消息会按内容块写多行、usage 重复；② 输入总量 = 三项输入之和；
- *      ③ 时间戳按 Asia/Shanghai 归日；④ isSidechain=true 的行计入「子代理」，其余计入「主线」；⑤ 只扫 mtime 在窗口内的文件
+ *      ③ 时间戳按 Asia/Shanghai 归日；④ isSidechain=true 的行计入「子代理」，其余计入「主线」；⑤ 只扫 mtime 在窗口内的文件；
+ *      ⑥ 均上下文（v1.3.0）= 该侧输入 ÷ 该侧请求数，即每次请求平均带多少上下文（主线 / 子代理各一列）
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,9 +36,9 @@ export function collectUsage({ projectsDir = path.join(os.homedir(), '.claude', 
   const bump = (agg, e, input, output, side) => {
     agg.requests++; agg.input += input; agg.output += output;
     agg.cacheRead += e.message.usage.cache_read_input_tokens || 0; agg.cacheCreate += e.message.usage.cache_creation_input_tokens || 0; agg.inputUncached += e.message.usage.input_tokens || 0;
-    if (side) { agg.sideRequests++; agg.sideInput += input; agg.sideOutput += output; } else { agg.mainInput += input; agg.mainOutput += output; }
+    if (side) { agg.sideRequests++; agg.sideInput += input; agg.sideOutput += output; } else { agg.mainRequests++; agg.mainInput += input; agg.mainOutput += output; }
   };
-  const newAgg = () => ({ requests: 0, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, inputUncached: 0, sideRequests: 0, sideInput: 0, sideOutput: 0, mainInput: 0, mainOutput: 0 });
+  const newAgg = () => ({ requests: 0, input: 0, output: 0, cacheRead: 0, cacheCreate: 0, inputUncached: 0, sideRequests: 0, sideInput: 0, sideOutput: 0, mainRequests: 0, mainInput: 0, mainOutput: 0 });
   for (const file of walk(projectsDir, 0)) {
     let st; try { st = fs.statSync(file); } catch { continue; }
     if (st.mtimeMs < cutoffMs) continue;
@@ -78,21 +79,22 @@ export function collectUsage({ projectsDir = path.join(os.homedir(), '.claude', 
 }
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`;
+const avgK = (sum, n) => (n ? `${Math.round(sum / n / 1000)}K` : '—'); // 均上下文：该侧输入 ÷ 该侧请求数
 const hm = (iso) => iso ? new Date(iso).toLocaleTimeString('sv-SE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) : '—';
 export function renderUsage(r, { top = 8 } = {}) {
   const L = [];
-  const tot = r.byDay.reduce((a, d) => ({ requests: a.requests + d.requests, input: a.input + d.input, output: a.output + d.output, cacheRead: a.cacheRead + d.cacheRead, mainInput: a.mainInput + d.mainInput, sideInput: a.sideInput + d.sideInput }), { requests: 0, input: 0, output: 0, cacheRead: 0, mainInput: 0, sideInput: 0 });
+  const tot = r.byDay.reduce((a, d) => ({ requests: a.requests + d.requests, input: a.input + d.input, output: a.output + d.output, cacheRead: a.cacheRead + d.cacheRead, mainInput: a.mainInput + d.mainInput, sideInput: a.sideInput + d.sideInput, mainRequests: a.mainRequests + d.mainRequests, sideRequests: a.sideRequests + d.sideRequests }), { requests: 0, input: 0, output: 0, cacheRead: 0, mainInput: 0, sideInput: 0, mainRequests: 0, sideRequests: 0 });
   L.push(`Claude Code 本地消耗（近 ${r.days} 天 · ${r.files} 个 transcript 文件 · ${r.messages} 条消息，去重掉 ${r.dupLines} 行流式重复）`);
   L.push('');
-  L.push('日期        请求    输入总量     缓存命中   输出        主线输入     子代理输入');
-  for (const d of r.byDay) L.push(`${d.day}   ${String(d.requests).padStart(5)}   ${fmtCount(d.input).padStart(8)}    ${pct(d.cacheHit).padStart(6)}   ${fmtCount(d.output).padStart(8)}   ${fmtCount(d.mainInput).padStart(8)}     ${fmtCount(d.sideInput).padStart(8)}`);
-  if (r.byDay.length > 1) L.push(`${'合计'.padEnd(10)}  ${String(tot.requests).padStart(5)}   ${fmtCount(tot.input).padStart(8)}    ${pct(tot.cacheRead / (tot.input || 1)).padStart(6)}   ${fmtCount(tot.output).padStart(8)}   ${fmtCount(tot.mainInput).padStart(8)}     ${fmtCount(tot.sideInput).padStart(8)}`);
+  L.push('日期        请求    输入总量     缓存命中   输出        主线输入     子代理输入   主线均上下文K  子代理均上下文K');
+  for (const d of r.byDay) L.push(`${d.day}   ${String(d.requests).padStart(5)}   ${fmtCount(d.input).padStart(8)}    ${pct(d.cacheHit).padStart(6)}   ${fmtCount(d.output).padStart(8)}   ${fmtCount(d.mainInput).padStart(8)}     ${fmtCount(d.sideInput).padStart(8)}   ${avgK(d.mainInput, d.mainRequests).padStart(12)}  ${avgK(d.sideInput, d.sideRequests).padStart(12)}`);
+  if (r.byDay.length > 1) L.push(`${'合计'.padEnd(10)}  ${String(tot.requests).padStart(5)}   ${fmtCount(tot.input).padStart(8)}    ${pct(tot.cacheRead / (tot.input || 1)).padStart(6)}   ${fmtCount(tot.output).padStart(8)}   ${fmtCount(tot.mainInput).padStart(8)}     ${fmtCount(tot.sideInput).padStart(8)}   ${avgK(tot.mainInput, tot.mainRequests).padStart(12)}  ${avgK(tot.sideInput, tot.sideRequests).padStart(12)}`);
   L.push('');
   L.push(`按模型：${r.byModel.map((m) => `${m.model} 请求 ${m.requests} / 输入 ${fmtCount(m.input)} / 输出 ${fmtCount(m.output)}`).join('；') || '—'}`);
   L.push('');
-  L.push(`会话 Top ${top}（按输入总量；缓存命中 = cache_read / 输入总量）`);
-  L.push('输入总量   输出      请求   缓存命中  主线:子代理   项目 / 会话（最后活动）');
-  for (const s of r.sessions.slice(0, top)) L.push(`${fmtCount(s.input).padStart(8)}  ${fmtCount(s.output).padStart(8)}  ${String(s.requests).padStart(5)}   ${pct(s.cacheHit).padStart(6)}   ${fmtCount(s.mainInput).padStart(7)}:${fmtCount(s.sideInput).padEnd(7)}  ${s.project} / ${s.session.slice(0, 8)}（${hm(s.last)}）`);
+  L.push(`会话 Top ${top}（按输入总量；缓存命中 = cache_read / 输入总量；均上下文 = 该侧输入 / 该侧请求数）`);
+  L.push('输入总量   输出      请求   缓存命中  主线:子代理   主线均上下文K  子代理均上下文K   项目 / 会话（最后活动）');
+  for (const s of r.sessions.slice(0, top)) L.push(`${fmtCount(s.input).padStart(8)}  ${fmtCount(s.output).padStart(8)}  ${String(s.requests).padStart(5)}   ${pct(s.cacheHit).padStart(6)}   ${fmtCount(s.mainInput).padStart(7)}:${fmtCount(s.sideInput).padEnd(7)}   ${avgK(s.mainInput, s.mainRequests).padStart(12)}  ${avgK(s.sideInput, s.sideRequests).padStart(12)}   ${s.project} / ${s.session.slice(0, 8)}（${hm(s.last)}）`);
   return L.join('\n');
 }
 
