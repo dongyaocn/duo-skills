@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.16.2（2026-12-04）
+
+- duo-review 1.4.10 → 1.4.11（lessons 回灌 2 条）：审查与判读节 1 条——验收判读只 grep 前几行漏掉「未到达完成行」的崩溃，FAIL 优先假设 + rc 显式回显；演练脚本与断言节 1 条——断关联夹具假值被外键拦截（ERROR 1452）且 mysql 批处理静默停、夹具无效态产出假成功，改指真实主表行 + 每步 SELECT 验证 + 重放定性。
+- 回灌来源：hsd-xinhuo assess-auto-finish-recalc 工单01 验收实战（2026-12-04）。
+
 ## 1.16.1（2026-12-04）
 
 - duo-review 1.4.9 → 1.4.10（lessons 回灌 3 条）：环境与工具节 1 条——zsh 不对字符串变量分词，`$DC …` 执行 docker-compose 长命令 rc=127、报错文本恰是命令全文（改用 shell 函数 `dc() { … "$@"; }` 封装）；Git、worktree 与合入节 2 条——子模块仓的 worktree 只挂在该子模块仓下、主仓 `worktree list` 看不到，第 7 步清理须在该子模块仓执行；完成报告经 `--add-dir` 落在主仓 `.scratch/`、实施 worktree 内没有，报告核对不拼 worktree 路径。

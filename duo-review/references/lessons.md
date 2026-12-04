@@ -47,6 +47,7 @@
 - **文件上传项的 accept 词表须与后端镜像，且镜头显式断言 accept 字符串**（pc-merchant-trace 工单03 Spec 阻塞 B-1 实例）/ 模板 token 为 `img`，前端 `accept` 映射表只有具体扩展名 → `<input type=file accept>` 实际输出 `.pdf`，商户点「上传图片 / PDF」时系统对话框默认隐藏图片；冒烟 16/16 全绿 / Playwright `setInputFiles` 绕过 accept 过滤，缺映射只在真实用户的系统对话框暴露 / 审查 UI 文件上传项时把后端 accept 词表（如 `img,pdf`）与前端映射表逐 token 对表；镜头对每个上传项断言 `accept` 属性含全部扩展名。
 - **「报错时给输入框加 X 类」只做红字文案不做 class 绑定 = 死样式**（同票 Spec 非阻塞 N-1 实例）/ 简报要求「错误文案渲染在字段下方并给输入框加 `.is-err`」，交付只有文案 + 一段从未被绑定的 CSS；镜头只断言了 `.f-err-*` 文案存在 / 断言落在文案层，class 层无人核 / 契约里每个「加类 / 加属性」要求都对应一条 class 计数或属性值断言（`.tp-inp.is-err` ≥N、`data-state=on`），审查时 grep 该 class 在模板里有无 `:class` 绑定。
 - **简报里的否定性事实没有回源，实施方照不实的前提改了接口形态**（plan-044 工单35，2026-12-03）/ 简报现状事实写「某字段的现有形态没有任何调用方」，实际旧验收脚本与前端类型声明都在用；按它改完，既有回归必然报错 / 派工前只核了端点签名，没有核消费方 / 审查时见到「没有调用方」「没人用」「可以放心改」这类否定性断言，自己 grep 一遍（范围要含各 feature 的验收脚本与前端类型声明）；成立就按阻塞报，责任写明在编排方。
+- **验收判读只 grep 前几行，漏掉「未到达完成行」的崩溃**（hsd-xinhuo assess-auto-finish-recalc 工单01 实例，2026-12-04）/ 替代夹具重测的输出只 grep 了 warn 与预演头三行就判过，实际进程崩在重算段（TypeError），「✓ 完成摘要」行缺席；代跑脚本 `set -e` 在 artisan 步骤中止，rc 没有回显 / 输出判读锚定关键完成行（成功摘要 / 总结行）必须在场——没看到完成行 = 未完成，FAIL 优先假设；代跑脚本的退出码显式回显（分段执行或 trap），不靠 set -e 静默中止。
 - 报告自述「已按后端口径修改」而代码一行没改 / 只核了报告表的文字 / 凡是报告里「已按某口径修改」的自述，回代码核实（例如数一数对应参数的出现次数），不属实的要点名。
 - 验收标准写「企业 B 拿不到企业 A 的任何数据」，脚本只断言「被拒」 / 报错文案本身可能泄露存在性与状态 / 跨企业断言写成「按不存在拒绝」并以真服务上的报错文案为证；后端按 id 直取的读路径逐个核归属校验。
 - 登记脚本的过滤表达式误报「还有占位符」 / 过滤模式少写了一截，又没在跟踪模式下跑过 / 登记脚本先 `bash -x` 干跑一遍；打回小节的结尾句用规范句（登记工具会断言）。
@@ -126,6 +127,8 @@
 - **「第 2 页与第 1 页不重叠」别用边界样本代理，采集两页 id 集合做交集**（同票 Spec N-9 + T1 实例）/ 脚本以「第 2 页含 P02/P03 且不含 P01/P17」代替集合比对，页长或排序稍变即失真；退出码用失败条数 / 边界代理只能证明两个样本不在同页；`process.exit(failed)` 让 ≥2 条失败与 STALE=2 混淆 / 两页各 `$$eval` 采集 `data-id` 数组，断言交集 = 0 且两页行数都等于页长；退出码契约写死 `failed ? 1 : 0`。
 - **取证管道 `长跑脚本 | grep | head` 会 SIGPIPE 杀掉脚本、吞掉 cleanup**（pc-merchant-trace 工单04 冒烟实例，2026-12-04 验收方自担）/ `head -40` 拿够即关管道 → grep 收 SIGPIPE → bash 写 stdout 得 SIGPIPE 默认终止，演练脚本死在造数段——cleanup 未执行，留 2 条宿主批次孤儿污染下一票 STALE 检查 / 长跑脚本取证一律先落盘再 grep（`> /tmp/x.log 2>&1` 后查文件），绝不接 head；孤儿按脚本前缀清点归零后才跑下一套件，事故记工单 Comments。
 
+- **worktree 姿势跑 run-all 的结构性红：cwd 相关通路只对主仓成立，收口复验用主仓姿势**（pc-merchant-trace 工单09 实例，2026-12-04）/ 同一代码 worktree 跑 run-all 出 S14 36/17（FIXROOT 相对 cwd 而容器只挂主仓→孤儿文件断言必红）、CHAIN 0/1（脚本读 cwd 的 .env，worktree 根没有）、视频造态写主仓挂载区——合并后主仓姿势复跑三处全消 / run-all 谱偏差按「cwd 相关通路（.env、相对路径 ROOT、容器挂载面）→ 时序间歇（docker stats 佐证）→ 真回归」三段归因，diff 未触及套件的红不算本票账；验收收口复验在合并后主仓跑一次，worktree 实跑只作实施自检证据。
+- **断关联类夹具的假值被外键拦截，批处理静默停、后续测试照跑**（hsd-xinhuo assess-auto-finish-recalc 工单01 实例，2026-12-04）/ `UPDATE 子表 SET 关联ID='x'` 报 ERROR 1452（外键 REFERENCES 主表 ID），同批的验证 SELECT 不执行且 stderr 被吞——夹具从未生效，第一次「成功输出」其实是夹具无效态的产物，代码逻辑推演（应触发告警）与实测矛盾到死结 / 断关联夹具改为指向另一条真实主表行（外键合法、效果等同）；夹具每步单独执行并 SELECT 验证，不与断言混批、不吞 stderr；纸面矛盾时用重放实验定性（同夹具重跑，对照输出形态与 log 增量行）。
 ## 后端框架与数据库
 
 - **TP5.0 模板无 `|raw` 过滤器** / 视图写 `{$var|raw}` 即编译 fatal / admin 视图一律裸 `{$var}` 输出（php -l 查不出模板函数，视觉步骤才暴露）。
@@ -229,6 +232,7 @@
 - **子模块仓的 worktree 只挂在该子模块仓下，主仓 `worktree list` 看不到它，第 7 步模板 `git -C <主仓库> worktree remove` 对它无效**（hsd-xinhuo assess-auto-finish-recalc 工单04 实例，2026-12-04）/ worktree 的 gitdir 在 `<主仓>/.git/modules/<子模块>/worktrees/`，归属子模块仓而非主仓 / 清理前 `git -C <子模块路径> worktree list` 核归属，再在该子模块仓执行 `worktree remove --force`；`ls ~/duo-worktrees/<仓库短名>/` 复核目录已空。
 - **完成报告按 DoD 路径落在主仓 `.scratch/<feature>/reports/`，实施 worktree 内没有**（同上实例）/ 子模块仓 worktree 无 `.scratch/`，codex 经 `--add-dir <主仓>/.scratch` 直接写主仓路径；验收第 1 步按「实施 worktree 内 …/reports/NN-report.md」拼路径 → No such file / 报告与四要素核对一律读主仓 `.scratch/<feature>/reports/NN-report.md`，不拼 worktree 路径。
 
+- **合并前必核检出分支=预期合入分支，`--ff-only` 落在检出分支上而非你心里的目标**（pc-merchant-trace 工单09 实例，2026-12-04；回溯发现 08 票同坑）/ 主工作区检出停在上票的 `duo/<feature>/<NN>` 分支，`git merge --ff-only duo/.../<NN>` 在旧分支上快进「成功」，develop 实际没人动（停在更早提交，隔了一天才被发现）/ Accept 第 5 步先 `git branch --show-current` 显式核（wsl.exe 内联回显可能错位到 Windows cwd 仓，用 `git -C <显式路径>`），不对先 checkout 目标分支再合并；落错后处置：目标分支重做 ff + 误推分支 `branch -f` 拨回原位（本地未推送分支安全）。
 ## 环境与工具
 
 - **wsl.exe 内联命令引号地狱** / 嵌套引号/管道/反引号被外层 shell 拆坏（cut/sed 报 no such file、zsh no matches found）/ 含复杂语法的 WSL 命令一律写脚本文件到 /mnt/e 再 `wsl.exe bash <脚本>`。
