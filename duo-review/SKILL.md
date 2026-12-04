@@ -2,7 +2,7 @@
 name: duo-review
 description: 接收工单号并对已派工分支做四步验收，accept 则合并置 done；reject 则写回分级反馈并携反馈自动重派，Rejects 满 2 升级人工
 metadata:
-  version: "1.4.7"
+  version: "1.4.8"
 ---
 
 # 验收 Codex 交付（duo-review）
@@ -42,6 +42,8 @@ metadata:
 6. 确认实施 worktree 内 `.scratch/<feature>/reports/NN-report.md` 存在，且含改动清单、自检证据、偏离说明、已知遗留问题四要素。实施 worktree 已清理或无法访问时，改读合并后主工作区同路径；两处都不存在即停止。
 
 ### 2. 四步验收
+
+**取证可外包，裁决不外包**：四步的取证执行可按 `/duo-test` 交出去——离线取证交 codex 独立会话，在线取证交全新上下文的子代理，编排方只读 ≤40 行摘要卡、抽查证据后裁决。四步、三源核对、四要素、「退出码不算依据」都不因外包而省略；执行者的回执是模型输出，被拦下的操作不得由编排方代做。
 
 #### ① 双轴审查
 

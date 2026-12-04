@@ -11,6 +11,7 @@
 | `duo-reschedule` | 存量工单并行重排：两两冲突分析（文件/语义/迁移表/演练数据）→ 派工波次方案（拍板）→ 改写并行标注与状态 | `/duo-reschedule [feature|工单号列表]` |
 | `duo-dispatch` | 派工：读票→自包含简报→登记 claimed→隔离 worktree→后台启动 Codex→三源证据判定完成 | `/duo-dispatch <NN>` |
 | `duo-review` | 验收：双轴审查（Standards+Spec）→勾验工单标准→实跑测试→视觉验证→三源核对→ACCEPT 合并归档 / REJECT 分级反馈并携反馈自动重派（Rejects 满 2 升级人工）；终态产出 HTML 验收报告 + 控制台摘要卡 | `/duo-review <NN>` |
+| `duo-test` | 高级测试工程师·验收取证执行：离线取证交 codex 独立会话（默认离线沙箱、worktree 只读；可按需只放行本机网络连库、开浏览器工具），在线取证交全新上下文的子代理；编排方只读 ≤40 行摘要卡并裁决 | `/duo-test [工单号]` |
 | `duo-code-review` | 双轴审查底座（duo-review 步骤①的组合件，也可独立用） | `/duo-code-review` |
 | `duo-portfolio` | 技术总监驾驶舱：跨 feature 进度/效能（一次通过率·打回分类·周期时间）/风险雷达三视图，HTML 驾驶舱可选 | `/duo-portfolio [范围] [html]` |
 | `duo-adr` | 架构决策记录：起草（上下文/决策/后果+备选对比+冲突检测）与评审（决策 vs 代码现状漂移检测） | `/duo-adr <主题或编号>` |

@@ -2,7 +2,7 @@
 name: duo-dispatch
 description: 接收工单号并把 ready-for-agent 工单派给 codex 实施；含历史 reject 反馈时自动携反馈重派同一分支与 worktree
 metadata:
-  version: "1.4.8"
+  version: "1.4.9"
 ---
 
 # 派工给 Codex 实施（duo-dispatch）
@@ -109,6 +109,8 @@ wsl.exe -d Ubuntu-26.04 -- bash -c '. ~/.nvm/nvm.sh && cd <worktree> && codex ex
 1. `--add-dir <主仓库WSL路径>/.git`：授予共享主仓库 `.git` 可写权限；worktree 工作区在 WSL 本地 fs，而共享 `.git` 在主仓库。
 2. `--add-dir <主仓库WSL路径>/.git/worktrees/<worktree目录名>`：授予共享 `.git` 内本 worktree 元数据目录可写权限。实测只有第一条时，普通 `git add/commit` 仍会在 `.git/worktrees/<名>/` 创建锁文件时被拒绝；两条齐备后才能正常提交。
 3. `--add-dir <报告所在仓WSL路径>/.scratch`：仅当 DoD 要求的完成报告路径不在实施仓（如实施仓是后端、报告按工单体系落 App 仓 `.scratch/<feature>/reports/`）时追加；缺了它 codex 写报告 Read-only 退而写 `/tmp`，验收方须以 `/tmp` 产物核对纯增量后代落盘并在工单 Comments 注明。
+
+**实施会话需要连本机库 / 接口时**（简报写明「本票测试需要连库」才开，没写就不开；且仅限用户已授权 codex 访问本机网络的机器）：在启动命令的 `codex exec …` 后追加「只放行本机」的网络参数——`duo-test/scripts/run-verifier.sh flags --local-network --db-docker` 会打印出来（一行一个），原样抄进启动脚本。不要用全有全无的 `network_access=true` 单独开（外网也通）。参数含义与边界见 `duo-test/references/executor-runtime.md`。
 
 本次提示词必须是：
 

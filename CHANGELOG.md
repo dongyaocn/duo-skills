@@ -2,6 +2,15 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.15.0（2026-12-04）
+
+- **新增 `duo-test` 1.0.0（高级测试工程师——验收取证执行）**：把 duo-review 四步验收的取证执行交出去，不占编排方主线上下文。离线取证（复跑报告输出块、回查行号、契约对照、审清理语句、造负例跑干跑）交 codex 独立会话；在线取证（实跑、库快照比对、接口实测、浏览器走查）交全新上下文的子代理；编排方只读 ≤40 行摘要卡并裁决。带三个脚本：`run-verifier.sh`（取证会话启动器，网络三档——默认离线 / 只放行本机 / 全开，另可开浏览器工具）、`rerun-report-blocks.py`（报告输出块独立复跑，输出路径硬隔离，写不到实施方的落盘文件；一个块都没识别到按错误退出）、`card-check.sh`（摘要卡自检：行数、结论行、凭据形态）。codex 连本机库与浏览器的开法、边界与实测事实见 `duo-test/references/executor-runtime.md`（codex-cli 0.170.0：只放行本机靠受控网络代理，外网被拦；浏览器工具要求工作目录被 codex 信任，首次会往 `~/.codex/config.toml` 写一条信任记录，启动器要求先取得用户同意）。
+- duo-review 1.4.7 → 1.4.8：四步验收开头加「取证可外包，裁决不外包」——取证执行可按 `/duo-test` 交出去；四步、三源核对、四要素、「退出码不算依据」不因外包而省略。
+- duo-dispatch 1.4.8 → 1.4.9：启动命令一节加「实施会话需要连本机库 / 接口时」的开关说明——只放行本机的网络参数由 `duo-test/scripts/run-verifier.sh flags` 给出，简报没写就不开。
+- 经验回灌（plan-044，2026-12-03 上午至下午实战，共 13 条）：`duo-test/references/lessons.md` 7 条——启动与环境 3 条（选钥匙偶发 124、审查子代理撞 5 小时上限时双轴审查改交 codex 两个独立会话、只放行本机档下标准库 urllib 能调通本机接口），报告输出块复跑 4 条（生成命令写在散文里致复跑工具全部找不到、核对口径太浅的假阳性、固定落盘路径的并行冲突、口令环境变量字面量漏报）；`duo-review/references/lessons.md` 3 条（简报里的否定性事实要回源、空集合被拼成 `IN ()`、受控变基后归一提交信息）；`duo-dispatch/references/lessons.md` 3 条（否定性事实必须附 grep、输出块形态三条写全、试算断言别跑整个启动脚本）。`duo-test/scripts/card-check.sh` 新增规则「口令环境变量字面量」（给口令类环境变量赋字符串字面量、读取时带字符串默认值两种形态）。
+- 经验回灌（续，plan-044，2026-12-03 晚至 12-04 凌晨实战，共 24 条）：`duo-test/references/lessons.md` 11 条（在线取证：批模式转义与 `HEX()` 读值、假警告的两类根因、验证日志含口令、子代理被额度打断时服务还挂着、真服务冒烟放第一轮、临时副本探针；既有回归必须原样跑、任务书子期望写错的分辨、子代理写不了摘要卡、启动器 flock 启动锁、循环拼落盘路径隔离不了）；`duo-review/references/lessons.md` 10 条（审查与判读：报告自述回代码核实、跨企业断言写「按不存在拒绝」、登记脚本先 `bash -x`、任务书模板加指纹闸、新拍板与 spec 口径相撞、单测矩阵「数据归属 × 调用者」、只看前缀的断言、先定稿后重跑的判别法、追加小节四要素、探针补丁原文交实施方）；`duo-dispatch/references/lessons.md` 3 条（简报内容与契约：`HEX()` 只对文本列并附真库对照值、干跑假环境按真语义写并加启动自检、靠参数绕不过别人模块内部的过滤）。
+- `README.md` 技能表加 `duo-test` 一行。
+
 ## 1.14.6（2026-12-04）
 
 - duo-dispatch 1.4.7 → 1.4.8（本地模型接 codex 试水 + 工单03 监视经验回灌）：`references/lessons.md` 实施方与 Codex 沙箱节新增 5 条——codex 0.170 启动即预建空 `-o` 文件（完成信号=非空+进程退出）；session 重启连带杀后台 codex 的同 worktree 恢复口径（r2/r3 实证）；codex 0.170 移除 `wire_api="chat"` 只认 `"responses"`（配 provider 前先核服务端有无 `/v1/responses`）；profile 文件化（`--profile X` 读 `~/.codex/X.config.toml`，legacy `[profiles.x]` 表拒载）；model_providers 校验全局毒化（任一 provider 非法 → 所有 codex 调用含默认通路启动即 rc=1，动过 config.toml 后派工前必跑最小探针）。
