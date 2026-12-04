@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.14.6（2026-12-04）
+
+- duo-dispatch 1.4.7 → 1.4.8（本地模型接 codex 试水 + 工单03 监视经验回灌）：`references/lessons.md` 实施方与 Codex 沙箱节新增 5 条——codex 0.170 启动即预建空 `-o` 文件（完成信号=非空+进程退出）；session 重启连带杀后台 codex 的同 worktree 恢复口径（r2/r3 实证）；codex 0.170 移除 `wire_api="chat"` 只认 `"responses"`（配 provider 前先核服务端有无 `/v1/responses`）；profile 文件化（`--profile X` 读 `~/.codex/X.config.toml`，legacy `[profiles.x]` 表拒载）；model_providers 校验全局毒化（任一 provider 非法 → 所有 codex 调用含默认通路启动即 rc=1，动过 config.toml 后派工前必跑最小探针）。
+- duo-review 1.4.6 → 1.4.7（同日回灌）：`references/lessons.md` 环境与工具节新增 1 条——`-o` 预建空文件使「文件存在」不构成三源核对通过信号，以「非空+进程退出+分支 diff 非空」三条件齐为准。
+
 ## 1.14.5（2026-12-03）
 
 - duo-review 1.4.5 → 1.4.6（2026-12-03，pc-merchant-trace 工单03 经验回灌）：`references/lessons.md` 新增 7 条——审查与判读节 2 条（文件上传项 accept 词表须与后端镜像、镜头显式断言 accept 字符串——`setInputFiles` 绕过 accept 故冒烟不暴露；「报错给输入框加 X 类」只做红字文案不做 class 绑定 = 死样式，契约里每个加类 / 加属性要求配 class 计数或属性值断言）；演练脚本与断言节 1 条（「第 2 页与第 1 页不重叠」采集两页 id 集合做交集而非边界样本代理，退出码契约 `failed ? 1 : 0`）；前端与视觉验证节 2 条（编排方探针必须复制冒烟 fixture 的开关拨动三段式 快照 → 置位 → finally 还原；键盘走查 Tab 序列里 `type=date` 多站与切步焦点落 body 都是 Chrome 行为，记 INFO 不记硬 FAIL）；Git、worktree 与合入节 1 条（合并前主仓 run-all 会用旧版既有测试脚本撞新页面假红，ff 合并后必重跑作权威记录）；流程与归档节 1 条（验收代修触及交付文件集之外的文件须同轮回写报告改动清单与偏离说明）。

@@ -244,6 +244,7 @@
 - **提交信息禁 AI 字样的自检黑名单要把 codex 一并列入**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 提交信息写「附 codex 日志」命中主项目「严禁任何 AI 助手相关字样」红线，amend 一次改为「实施日志」 / 提交前跑 `git log -1 --format=%B | grep -ciE 'claude|anthropic|gpt|copilot|codex|co-authored'` 期望 0；日志文件名 `NN-codex.log` 在文件列表里不可避免，提交信息正文用「实施日志」。
 - **读 CLAUDE.md / README / 配置类文档同样先整文件 grep 凭据形态，只出行号**（pc-merchant-trace 工单01 验收实例，第三次失手）/ 验收子代理读后端仓 `CLAUDE.md` 取工程约定，L78 本地 docker 测试库连接示例含账号口令字面值，整段进入会话输出 / 「文档」也不默认安全：读前 `grep -nE 'password|passwd|-p[A-Za-z0-9]|MYSQL_PASSWORD|token=' <文件>` 只看行号，命中行用 `sed` 区间跳过；简报引用文档段落只给行号范围并标注「跳过 Lxx」。
 - **从 WSL 内再经 `wsl.exe` 内联 `~` / `$VAR=` 赋值失效，`git -C "$VAR"` 静默落到 cwd 的另一个仓**（pc-merchant-trace 工单02 worktree 清理核对实例，2026-12-02）/ Bash 工具本身已在目标发行版（同用户同 HOME），又套一层 `wsl.exe -d X -- bash -c 'WT=~/…; git -C "$WT" …'`——`WT` 为空（实测 `echo "[$X]"` → `[]`），三个 `git -C ""` 全落 cwd 的 app 仓，读数「看似有效实则查错仓」（HEAD 回了 app 仓提交号、分支列表空、`develop...duo/...` unknown）/ Bash 工具已在目标发行版时直接用绝对路径跑，不经 wsl.exe 二次封装；必须经 wsl.exe 时按 L204 写脚本文件 `wsl.exe -d X -- bash /tmp/x.sh`，变量在脚本内赋值；读到「分支不存在 / HEAD 不认识」先 `pwd` + `git rev-parse --show-toplevel` 核到底在哪个仓。
+- **codex 0.170 启动即预建空 `-o` 文件，「文件存在」不是三源核对通过信号**（pc-merchant-trace 工单03 实例，2026-12-02）/ `.duo-last-message.txt` 0 字节但 mtime 已是启动时刻——按「文件存在」判交付会拿空 last-message 冒充完成说明 / 三源核对以「`-o` 非空 + 进程已退出 + 分支 diff 非空」三条件齐为准，任一不齐按未完成处理，不进四步验收。
 
 ## 流程与归档
 
