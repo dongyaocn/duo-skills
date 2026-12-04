@@ -2,6 +2,12 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.17.1（2026-12-05）
+
+- duo-review 1.5.0 → 1.5.1（lessons 回灌 2 条）：演练脚本与断言节——沙箱无解释器的语法类交付编排方冒烟必跑 php -l（stdin），grep/diff --check 抓不到结构括号缺失（实例：删死方法连带删相邻方法结束括号，自检全绿但 ParseError，门禁续跑补救；php -l 输出按文件逐条看，只 grep 计数会埋掉 3 个里的 1 个失败）；环境与工具节——提交信息禁 AI 字样的 grep 黑名单会把规范文件名 CLAUDE.md 误报，命中先查历史先例区分「改动对象提及」与「署名声明」。
+- 回灌来源：hsd-xinhuo assess-auto-finish-recalc 工单05 验收实战（2026-12-05）。
+
+
 ## 1.17.0（2026-12-04）
 
 - **流水线降耗提效**（PLAN-045，用户 12-04 晚同意）：2026-12-04 盘点近 8 天——额度点大部分折在编排方主线（GLM-5.4，折成额度点约占 65%～96%），codex（Flash）每个 token 便宜一个数量级以上；主线 9,987 次响应、平均上下文 29 万 token；plan-044 已完成 20 张工单无一次通过、平均打回 3.9 轮。套件侧落六件技能（新能力节按 minor 升版）：
