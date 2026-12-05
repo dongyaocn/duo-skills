@@ -327,3 +327,7 @@
 - **`status.showUntrackedFiles=no` 的仓库里白名单检查会漏**（plan-044 工单22、35 登记）/ `git status --short` 默认不列未跟踪文件，「范围外改动为零」的检查对未跟踪文件是空转 / 白名单分两步：已跟踪文件用 `--untracked-files=no` 逐行对白名单，未跟踪文件只按本票路径用 `--untracked-files=all -- <路径>` 列出再对；`git add` 一律写明确路径。
 
 - **启动器限流特征 grep 假阳性：codex 把启动器脚本/任务单回显进 log**（chat-im/21 F1 实例，2026-12-05）/ 启动器用 `grep -qE 'Too Many Requests|exceeded retry limit|usage limit' "$log"` 判限流，而 codex 会话中途把启动器脚本内容（含特征字面量本身）打印进了 stdout，特征串命中 → 实际成功的运行被判失败，幂等重试 3 次浪费三倍时长 / 特征匹配只扫 log 末尾 N 行（限流错误出现在退出前，`tail -20 | grep`），且启动器脚本写到 codex add-dir 授权范围之外的路径，杜绝内容回显自指；「进程退出 rc=0 + 摘要卡非空」优先于特征 grep。
+
+## 演练脚本与断言
+
+- **assess:auto-finish 复现「整命令崩溃/降级重试」的造态口径**（assess-auto-finish 工单07 验收实例）/ 考核全 state=3 时即使 --force 也「没有满足条件的考核」直接跳过，端到端打不到重算段 / 事务内三步造态：主表 `jx_assess SET state='1' WHERE ID=<考核ID>`（主键列是 ID 不是 R_assessID）、`jx_assessKPI SET state='1', endTime=过去时点`（过期判定用 KPI 子表 endTime）、再删目标子表行；Artisan::call 必须 try/catch 包住再 rollback——改前 TypeError 从 Artisan 冒泡会终止脚本导致 rollback 不执行库脏；rollback 后独立连接核对行数/状态恢复。

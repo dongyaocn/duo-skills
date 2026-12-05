@@ -2,6 +2,12 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.17.4（2026-12-06）
+
+- duo-dispatch 1.5.0 → 1.5.1（lessons 回灌 2 条）：简报内容与契约节——web-gate 规则清单路径必须写 worktree 根相对全路径（PHP 后端票漏 `xinhuo-boot/` 子目录前缀致 existsSync false 计数恒 0 误报 FAIL，差点据此打回正确交付）；web-gate 硬校验 package.json（PHP 后端仓临时 `echo '{}' > package.json` 跑完即删；`--paths` 必须显式列 PHP 改动文件——不给时默认只查 .vue，规则清单随 files 集合落空）。
+- duo-review 1.5.2 → 1.5.3（lessons 回灌 1 条）：演练脚本与断言节——assess:auto-finish 造态口径（考核全 state=3 时即使 --force 也「没有满足条件的考核」直接跳过；主表 jx_assess 主键列是 ID 不是 R_assessID；过期判定用 jx_assessKPI.endTime；事务内造态且 Artisan::call 必须 try/catch 包住再 rollback——TypeError 冒泡会终止脚本致 rollback 不执行库脏；rollback 后独立连接核对恢复）。
+- 回灌来源：hsd-xinhuo assess-auto-finish-recalc 工单07 验收实战（2026-12-05）。
+
 ## 1.17.3（2026-12-05）
 
 - duo-review 1.5.1 → 1.5.2（lessons 回灌 3 条）：演练与环境节——临时容器以 root 写过 worktree 后 `git worktree remove --force` 删不动（root 残留 runtime 日志致半清态，`find -user root` 预检 + `rm -rf` 兜底双确认）；环境与工具节——wsl.exe 内联命令引号地狱新形态（`wsl.exe` 按 Windows argv 规则吃掉 `\$` 反斜杠，裸 `$var` 进 heredoc 被展开，内联 python 片段传递必败，含 `$`/`\` 的替换一律脚本文件化）；流程与判读节——启动器限流特征 grep 假阳性（codex 把启动器脚本内容回显进 log 致特征串命中误判失败，特征匹配只扫 log 末尾 N 行 + 「rc=0 + 摘要卡非空」优先）。

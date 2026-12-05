@@ -183,3 +183,8 @@
 - **子模块实施票的 dispatch 命令三处特化**（hsd 工单01 实例） / worktree 按"主仓库"约定建在主仓会把提交落错仓库：实施仓库是 git 子模块时 worktree 须建在子模块仓库上，`.git` 是 gitfile、实际 git dir 在主仓 `.git/modules/<子模块>/`——`--add-dir` 第一条指向该实际 git dir（而非 `<主仓库>/.git`）；完成报告住主项目 `.scratch`（worktree 内没有），需追加第三条 `--add-dir <主项目>/.scratch` 最小授权 / 简报 DoD 写报告主项目绝对路径并注明"不随子模块分支提交"。
 - **两路 codex 可以并行，但不要再叠加子代理**（plan-044，2026-12-01 09:30）/ 两路 codex 加一个调研子代理同时跑，7 分钟后两路 codex 一起被 429 打断 / 同一模型服务账号的并发请求过密 / 并发上限按「2 路 codex」执行；调研子代理等其中一路交付后再派，或改内联；被打断的轮次换日志名重试，半成品保留并在现场简报末尾加「续做说明」。
 - **调研类子代理要用能写文件的类型，并指定结论落盘路径**（工单04）/ 只读类型的调研子代理没法落盘，结论只能整篇回传 / 类型选错 / 要落盘的调研用带写权限的通用类型，硬约束里写明「除结论文件外只读」；回传只要要点与路径。
+
+## 简报内容与契约
+
+- **web-gate 规则清单路径必须写 worktree 根相对全路径（PHP 后端票易漏子目录前缀）**（assess-auto-finish 工单07 实例）/ 规则行路径写 `app/Services/...` 少了 `xinhuo-boot/` 前缀，existsSync false → 计数恒 0 误报 FAIL，差点据此打回正确交付 / 写规则清单时 `ls <worktree>/<路径>` 逐条验证文件真实存在；闸门 FAIL 先核对路径再看代码，规则文件路径以 `git diff --name-only` 输出为准。
+- **web-gate 硬校验 package.json，PHP 后端仓需临时兼容文件跑闸**（assess-auto-finish 工单07 实例）/ 脚本入口 `fs.existsSync(worktree/package.json)` 不过直接 exit 2，Laravel 仓没有该文件 / 临时 `echo '{}' > package.json` 跑完即删（实施方同款手法）；`--paths` 必须显式列 PHP 改动文件——不给时默认只查 `.vue`，规则清单也会随 files 集合落空。
