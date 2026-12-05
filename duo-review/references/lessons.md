@@ -251,9 +251,11 @@
 - **受控变基前只看最终树差异，漏了中间提交碰过的文件**（plan-044 工单22 合入）/ 分支早期两个提交改过主分支也改过的完成报告，最终树里看不出来；变基重放到那两个提交时停下 / 变基前用 `git log --name-only <分叉点>..<分支头>` 列全每个提交碰过的文件，与主分支同期改动面求交集；交集文件在重放停下时按主分支版本保留（`git checkout HEAD -- <文件>`），最后核「最终树 = 主分支 + 分支净改动」（numstat 逐项相同）。
 - **变基中途 `git branch --show-current` 是空的**（同上）/ 重放过程中处于游离头，按「分支名为空即异常」的断言会误停 / 变基中途的分支名看 `rebase-merge/head-name`（worktree 里在该 worktree 的 gitdir 下）；登记脚本的分支断言放在变基完成之后再跑。
 - **合入脚本的断言对象写错：拿「本轮增量」的数去断言整条合并带**（工单35 合入）/ 前置校验里有「上一轮头..分支头 = 2 个文件」的增量断言，合并后复制了一行去断言 `主干旧头..HEAD`，实际是 11 个文件；合并已发生，脚本停在断言上 / 合并前与合并后的断言各写各的基数：合并后按 `git diff --name-only <主干旧头>..HEAD | wc -l` 现取，并与事先记下的合并带文件数比对；合并后的续做脚本独立成文，不靠改一行重跑。
+- **临时容器以 root 写过 worktree 后，`git worktree remove --force` 删不动**（chat-im/21 验收实例，2026-12-05）/ 取证会话把 worktree 挂进临时容器跑演练，容器内 root 写的 `runtime/` 日志使宿主用户删除报 Permission denied；worktree 注册已清而目录残留，现场出现「列表无此 worktree 但目录在」的半清态 / 清理前 `find <worktree> -user root` 预检；remove 失败时 `rm -rf` 兜底后以 `worktree list` 与目录消失双确认，`--force` 丢弃范围仍限 `.duo-*` 运行产物，root 残留属运行日志一并删除如实记录。
+
 ## 环境与工具
 
-- **wsl.exe 内联命令引号地狱** / 嵌套引号/管道/反引号被外层 shell 拆坏（cut/sed 报 no such file、zsh no matches found）/ 含复杂语法的 WSL 命令一律写脚本文件到 /mnt/e 再 `wsl.exe bash <脚本>`。
+- **wsl.exe 内联命令引号地狱** / 嵌套引号/管道/反引号被外层 shell 拆坏（cut/sed 报 no such file、zsh no matches found）/ 含复杂语法的 WSL 命令一律写脚本文件到 /mnt/e 再 `wsl.exe bash <脚本>`。新形态（chat-im/21 验收实例，2026-12-05）：`wsl.exe` 按 Windows argv 规则吃掉 `\$` 的反斜杠，裸 `$var` 进 bash heredoc 被变量展开成空，python 精确锚点 0 命中且 repr 对不上——内联 python 片段经 wsl.exe 传递必败，含 `$`/`\` 的替换一律脚本文件化执行（本会话三度踩中后收口）。
 - **验收方多副本 cp 同步纪律**（同上工单01 实例） / worktree 权威版 cp 到执行副本（容器挂载主工作区）后，代修又发生在权威版，重跑时忘重新 cp → 跑的是旧副本，旧守卫假失败白耗一轮 / 权威版每次改动后、重跑前必 cp 同步并在同一条命令链里完成（`bash -n 权威版 && cp 权威版 执行副本 && bash 执行副本`），杜绝跨命令遗忘
 - **文档里的可复制命令块也是交付物**（duo-skills-paging-tag 工单01 实例） / SKILL.md 新增的版本硬校验命令块静态阅读无碍，实跑才暴露三处：以 `origin/main` 为基准，本地落后远端时上游版本行反向进 diff 假通过（实测命中 2 行）；正则 `^[+-][[:space:]]+version:` 被正文缩进示例行冒充；行尾 `#` 注释在交互式 zsh 下 `parse error` / 凡交付物含「给用户复制的命令块」，验收逐字复制实跑：bash + 交互式 zsh（`zsh -f -i`）各一遍，场景至少含「应拦截」负例 + 「应通过」正例 + 「基准漂移」（本地落后 / 分叉，用临时裸仓作 origin 真推一个提交再 fetch）；对「旧写法会假通过」的判断用对照命令坐实命中数，不以推演下结论；合入前在真实仓库对最终 diff 复跑一次。
 - **Playwright 库期望的浏览器版本与本机已装版本漂移**（同上实例） / 库升级或换机后 `chromium.launch()` 报 `Executable doesn't exist`，Playwright MCP 报 `Browser "chrome-for-testing" is not installed`——期望版本号与 `~/.cache/ms-playwright/` 已装版本不一致 / 本地脚本 launch 显式带 `executablePath` 指向已装版本目录；MCP 缺期望版本时不擅自 `playwright install`（下载安装属需授权动作），降级为本地脚本做渲染检查，报告如实注明「MCP 不可用，已用本地脚本」。
@@ -323,3 +325,5 @@
 - **简报自写口径导致的 Standards 阻塞按「编排方简报缺陷传导」留档移交，不 reject**（同上实例）/ Spec 阻塞 0 / Standards 阻塞 2，均为编排方简报缺陷（quota.total 自写公式、fixture 13 无预检） / 责任归属写进 ACCEPT 小节与报告，口径类移交目标票由其简报定死，不留给实施方猜；可表达式级代修的（加预检、变量化）当代修提交并记 Comments，与 L237 代修尺度一致。
 - **验收代修触及交付文件集之外的文件（既有测试脚本等）必须同轮回写报告改动清单与偏离说明**（同票 Spec N-5 实例）/ 报告写「未改既有测试脚本」，而编排方代修已改 `tests/pm-trace-batch.sh` 一条断言；三源核对在报告四要素「改动清单 / 偏离说明」上形式缺口 / 代修发生在冒烟轮、报告由实施方早一步写就 / 每次代修落在简报 DoD 清单之外的文件，编排方当场在报告追加【补充：编排方验收代修】小节列提交号与文件；accept 前核对报告改动清单 = `git diff --name-only` 全集。
 - **`status.showUntrackedFiles=no` 的仓库里白名单检查会漏**（plan-044 工单22、35 登记）/ `git status --short` 默认不列未跟踪文件，「范围外改动为零」的检查对未跟踪文件是空转 / 白名单分两步：已跟踪文件用 `--untracked-files=no` 逐行对白名单，未跟踪文件只按本票路径用 `--untracked-files=all -- <路径>` 列出再对；`git add` 一律写明确路径。
+
+- **启动器限流特征 grep 假阳性：codex 把启动器脚本/任务单回显进 log**（chat-im/21 F1 实例，2026-12-05）/ 启动器用 `grep -qE 'Too Many Requests|exceeded retry limit|usage limit' "$log"` 判限流，而 codex 会话中途把启动器脚本内容（含特征字面量本身）打印进了 stdout，特征串命中 → 实际成功的运行被判失败，幂等重试 3 次浪费三倍时长 / 特征匹配只扫 log 末尾 N 行（限流错误出现在退出前，`tail -20 | grep`），且启动器脚本写到 codex add-dir 授权范围之外的路径，杜绝内容回显自指；「进程退出 rc=0 + 摘要卡非空」优先于特征 grep。

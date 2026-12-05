@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.17.3（2026-12-05）
+
+- duo-review 1.5.1 → 1.5.2（lessons 回灌 3 条）：演练与环境节——临时容器以 root 写过 worktree 后 `git worktree remove --force` 删不动（root 残留 runtime 日志致半清态，`find -user root` 预检 + `rm -rf` 兜底双确认）；环境与工具节——wsl.exe 内联命令引号地狱新形态（`wsl.exe` 按 Windows argv 规则吃掉 `\$` 反斜杠，裸 `$var` 进 heredoc 被展开，内联 python 片段传递必败，含 `$`/`\` 的替换一律脚本文件化）；流程与判读节——启动器限流特征 grep 假阳性（codex 把启动器脚本内容回显进 log 致特征串命中误判失败，特征匹配只扫 log 末尾 N 行 + 「rc=0 + 摘要卡非空」优先）。
+- 回灌来源：app.snsxny.com chat-im/21 验收实战（2026-12-05）。
+
 ## 1.17.2（2026-12-05）
 
 - duo-sync 1.2.0 → 1.2.1：CHANGELOG 加节规则补顺序前置——加节前必先 fetch 并以远端顶节为准取节号（节号 = max(本地, 远端) +0.0.1）。实例：双机并发下本地按旧顶节 +0.0.1 加节，与另一台机器已发布的同号节撞车，stash pop 冲突后升节让位重排（1.16.5 → 1.17.1）。
