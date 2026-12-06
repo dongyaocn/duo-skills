@@ -2,7 +2,7 @@
 name: duo-handoff
 description: 会话交接——重启 session/清上下文/换机前把流水线局面固化成交接文档（落本项目 .scratch/handoffs/ 随 git 管理可追索，临时目录仅降级）；交接的是干净现场：先收运行态/临时造态/git 快照再写文档，六节结构含 suggested skills 与入库脱敏红线
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # 会话交接（duo-handoff）
@@ -11,6 +11,7 @@ metadata:
 
 - **duo-status**：看板查询（用户主动查，只读控制台）
 - **duo-summary**：即时复盘（关键节点后主动输出，控制台不落文件）
+- **duo-brief**：进度卡片简报（向用户同步局面：完成的 / 进行中的 / 拍板的 / 下一步准备做的，控制台不落文件）
 - **duo-report**：正式归档日报（HTML 文件，入 reports/）
 - **duo-handoff**：**会话态固化**（终止前一次性，落项目 `.scratch/handoffs/` 可追索，面向下一个 session）
 - **memory**：跨会话的持久事实（用户偏好/项目约束）；handoff 管**本次会话的临时局面**——工单进度快照、运行态时点、待办清单。两者互补：durable 走 memory，session 态走 handoff。

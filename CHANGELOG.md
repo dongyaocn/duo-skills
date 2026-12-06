@@ -2,6 +2,13 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.0（2026-12-06）
+
+- **新增 duo-brief 1.0.0**（套件 19 → 20 件；用户 12-06 定：进度汇报改卡片式）：向用户汇报进度的卡片式简报——四张卡片（完成的 / 进行中的 / 拍板的 / 下一步准备做的），每条带工单号 + 功能名 + 详细功能介绍（做什么 / 给谁用 / 接哪些接口；功能介绍从工单标题与正文现取，不凭记忆写——只报工单号等于没报），控制台 markdown 不落文件；触发：用户问进度、说「继续」「按推荐」后的回报、子代理或后台任务回报后、每个工作段落结束、`/duo-brief [feature]`。附只读取数脚本 `scripts/brief-source.sh`（工单号 | 标题 | Status 行原文，零 token）。与 duo-summary（关键节点后的复盘分析）、duo-status（看板）、duo-report（归档日报）分工明确。
+- duo-summary 1.3.2 → 1.3.3：加入口指针——向用户同步进度局面（四张卡片）用 duo-brief，本技能负责复盘分析。
+- duo-handoff 1.2.0 → 1.2.1：相邻 skill 分工清单补登 duo-brief 一行。
+- **README 套件构成表补登**：加 duo-brief 一行，与仓库实际目录对齐（20 件）。
+
 ## 1.17.4（2026-12-06）
 
 - duo-dispatch 1.5.0 → 1.5.1（lessons 回灌 2 条）：简报内容与契约节——web-gate 规则清单路径必须写 worktree 根相对全路径（PHP 后端票漏 `xinhuo-boot/` 子目录前缀致 existsSync false 计数恒 0 误报 FAIL，差点据此打回正确交付）；web-gate 硬校验 package.json（PHP 后端仓临时 `echo '{}' > package.json` 跑完即删；`--paths` 必须显式列 PHP 改动文件——不给时默认只查 .vue，规则清单随 files 集合落空）。
