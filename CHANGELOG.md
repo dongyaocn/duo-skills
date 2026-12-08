@@ -2,6 +2,12 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.2（2026-12-09）
+
+- duo-review 1.5.3 → 1.5.4（lessons 回灌 2 条）：审查与判读节——模板新增分支插进既有 v-if/v-else-if 链会让前置分支吞掉后续节点（基线无条件气泡被改成 v-else 后收到的买家消息内容整体不可达，静态审查/编排方亲核/在线 DOM 计数三源互证）；环境与工具节——同钥匙 codex 并发上限实证（4 会话并发即 429，活体探测单发可用具误导性，批量取证 ≤3 并发、重试串行排队，pick --apply 只看配额对并发限流无效）。
+- duo-dispatch 1.5.2 → 1.5.3（lessons 回灌 1 条）：简报内容与契约节——web-gate 组件来源轴对 uni-app 等带内置组件栈的仓会误报（scroll-view 经 PascalCase 归一查无注册表，--allow 豁免前先核 diff 确为基线存量）。
+- 回灌来源：app.snsxny.com seat-workbench-v2 票09/10 验收实战（2026-12-09）。
+
 ## 1.18.1（2026-12-09）
 
 - duo-dispatch：lessons 回灌——弹窗类简报的参考实现模板 footer 全部按钮都要带 data-testid（hsd-xinhuo mbo-relaunch-apply-dialog 工单01 实例：只给主按钮写 testid，Standards 轴按仓库全按钮必填规范报顺带修，验收代修收口；对策：编排方写弹窗参考实现时 footer 每个按钮逐个写 testid 并同步闸门清单）
