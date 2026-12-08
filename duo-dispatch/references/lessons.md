@@ -188,3 +188,4 @@
 
 - **web-gate 规则清单路径必须写 worktree 根相对全路径（PHP 后端票易漏子目录前缀）**（assess-auto-finish 工单07 实例）/ 规则行路径写 `app/Services/...` 少了 `xinhuo-boot/` 前缀，existsSync false → 计数恒 0 误报 FAIL，差点据此打回正确交付 / 写规则清单时 `ls <worktree>/<路径>` 逐条验证文件真实存在；闸门 FAIL 先核对路径再看代码，规则文件路径以 `git diff --name-only` 输出为准。
 - **web-gate 硬校验 package.json，PHP 后端仓需临时兼容文件跑闸**（assess-auto-finish 工单07 实例）/ 脚本入口 `fs.existsSync(worktree/package.json)` 不过直接 exit 2，Laravel 仓没有该文件 / 临时 `echo '{}' > package.json` 跑完即删（实施方同款手法）；`--paths` 必须显式列 PHP 改动文件——不给时默认只查 `.vue`，规则清单也会随 files 集合落空。
+- **弹窗类简报的参考实现模板，footer 全部按钮都要带 data-testid**（hsd-xinhuo mbo-relaunch-apply-dialog 工单01 实例，2026-12-09）/ 简报 §3.2 模板只给主提交按钮写了 data-testid，取消按钮没写——Standards 轴按仓库「所有操作按钮必填」规范报出顺带修（根源在简报模板，责任在编排方），走验收代修追加提交才收口 / 编排方写弹窗参考实现时，footer 的每个按钮（提交/取消/次操作）逐个写 data-testid（命名 `{模块}_{功能}_{操作}`），并与闸门规则清单同步；验收代修的 1 行属性增量由编排方逐行核对代替双子代理重审即可，裁决里写明

@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.1（2026-12-09）
+
+- duo-dispatch：lessons 回灌——弹窗类简报的参考实现模板 footer 全部按钮都要带 data-testid（hsd-xinhuo mbo-relaunch-apply-dialog 工单01 实例：只给主按钮写 testid，Standards 轴按仓库全按钮必填规范报顺带修，验收代修收口；对策：编排方写弹窗参考实现时 footer 每个按钮逐个写 testid 并同步闸门清单）
+
 ## 1.18.0（2026-12-06）
 
 - **新增 duo-brief 1.0.0**（套件 19 → 20 件；用户 12-06 定：进度汇报改卡片式）：向用户汇报进度的卡片式简报——四张卡片（完成的 / 进行中的 / 拍板的 / 下一步准备做的），每条带工单号 + 功能名 + 详细功能介绍（做什么 / 给谁用 / 接哪些接口；功能介绍从工单标题与正文现取，不凭记忆写——只报工单号等于没报），控制台 markdown 不落文件；触发：用户问进度、说「继续」「按推荐」后的回报、子代理或后台任务回报后、每个工作段落结束、`/duo-brief [feature]`。附只读取数脚本 `scripts/brief-source.sh`（工单号 | 标题 | Status 行原文，零 token）。与 duo-summary（关键节点后的复盘分析）、duo-status（看板）、duo-report（归档日报）分工明确。
