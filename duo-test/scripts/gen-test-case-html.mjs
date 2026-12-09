@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 测试用例文档生成器（duo-test v1.1.0）
+//// 测试用例文档生成器（duo-test v1.2.2）
 // 从 cases.md（markdown 表格，列序=规范字段序）渲染大厂排版规范的 HTML 测试用例文档。
 // 用法见 references/test-case-doc.md 第五节。
 import fs from 'node:fs';
@@ -15,9 +15,10 @@ const title = arg('title', '测试用例');
 const project = arg('project', '');
 const version = arg('version', 'V1.0');
 const author = arg('author', 'duo-test');
+const orientation = arg('orientation', 'auto'); // auto：列数 ≥ 8 用 A4 横向；portrait / landscape 可强制
 
 if (!casesPath || !outPath) {
-  console.error('用法: gen-test-case-html.mjs --cases <cases.md> --out <out.html> [--title --project --version --author]');
+  console.error('用法: gen-test-case-html.mjs --cases <cases.md> --out <out.html> [--title --project --version --author --orientation auto|portrait|landscape]');
   process.exit(2);
 }
 const raw = fs.readFileSync(casesPath, 'utf8');
@@ -81,6 +82,62 @@ function statusClass(v) {
   return 'st-na';
 }
 
+// ── 明细表列宽与纸张方向（v1.2.2）──
+// 用例明细表有 11 列：按自动布局排，最小宽度约是 A4 纵向版心的 2～3 倍，打印时整张表溢出页面。
+// 做法：列数 ≥ 8 时整份文档用 A4 横向（页边距不变，--orientation 可强制）；明细表固定布局，列宽 = 下限 + 按平均内容量分配的剩余宽度。
+const landscape = orientation === 'landscape' || (orientation === 'auto' && header.length >= 8);
+const PAGE_W = landscape ? '29.7cm' : '21cm';
+const REF_W = landscape ? 883 : 554; // 版心参考宽度（像素）：纸宽 − 3.17cm × 2
+const EM = 14, PAD = 9;              // 五号字约 14px；明细表单元格左右内边距 4px × 2 + 边框（规范允许 4-6px，取小的给文字让位）
+const CJK = /[⺀-鿿豈-﫿＀-￯　-〿]/;
+const units = s => { let u = 0; for (const ch of String(s ?? '').replace(/<br\s*\/?>/gi, '').replace(/`/g, '')) u += CJK.test(ch) ? 1 : 0.55; return u; };
+const vol = header.map((_, i) => body.length ? body.reduce((a, r) => a + units(r[i]), 0) / body.length : 0);
+const minPx = header.map((h, i) => {
+  let m = Math.max(Math.min(units(h), 2.4) * EM + PAD, 40); // 表头一行放得下两个字
+  if (i === ID) { // 用例编号列：放到最后一个连字符为止放得下（编号在连字符后断行），免得被拦腰折断
+    const stems = body.map(r => { const v = String(r[i] ?? '').trim(); const k = v.lastIndexOf('-'); return units(k > 0 ? v.slice(0, k + 1) : v); });
+    m = Math.max(m, Math.min(Math.max(1, ...stems), 8) * EM + PAD);
+  }
+  return m;
+});
+const sumMin = minPx.reduce((a, b) => a + b, 0);
+// 注水法：先按平均内容量分；分不到下限的列钉在下限，省下的宽度再按内容量分给其余列，直到没有列低于下限。
+// 这样长内容的列（测试步骤、预期结果、实际结果）拿到大部分宽度，各行行数接近，行高最矮的那一列不再是瓶颈。
+function alloc(total, vols, mins) {
+  const w = mins.slice();
+  let active = vols.map((_, i) => i), budget = total;
+  if (sumMin >= total) return mins.map(m => m / total); // 下限加起来都超了版心：按下限等比压缩
+  for (;;) {
+    const sv = active.reduce((a, i) => a + vols[i], 0) || 1;
+    const short = active.filter(i => budget * vols[i] / sv < mins[i]);
+    if (!short.length) { active.forEach(i => { w[i] = budget * vols[i] / sv; }); break; }
+    short.forEach(i => { w[i] = mins[i]; budget -= mins[i]; });
+    active = active.filter(i => !short.includes(i));
+    if (!active.length) break;
+  }
+  return w.map(x => x / total);
+}
+// 行高取决于该行里折行最多的那一格。只按平均内容量分，遇到「平均很短、个别行很长」的列（如前置条件）会把那一格挤成一字一行。
+// 所以外面再套一层：按当前列宽估每行折行数，找出瓶颈列（与该行最多折行数并列的列）给它加权，重新分配；重复若干轮。
+function estLines(text, px) {
+  const em = Math.max((px - PAD) / EM, 1);
+  return String(text ?? '').split(/<br\s*\/?>/gi).reduce((a, seg) => a + Math.max(1, Math.ceil(units(seg) / em)), 0);
+}
+let weight = vol.slice();
+let widths = alloc(REF_W, weight, minPx);
+for (let round = 0; round < 80; round++) {
+  const blame = header.map(() => 0);
+  body.forEach(r => {
+    const lines = header.map((_, i) => estLines(r[i], widths[i] * REF_W));
+    const top = Math.max(...lines);
+    lines.forEach((l, i) => { if (l >= top - 0.5) blame[i] += 1; });
+  });
+  if (!blame.some(Boolean)) break;
+  weight = weight.map((w, i) => w * (1 + 0.05 * blame[i]));
+  widths = alloc(REF_W, weight, minPx);
+}
+const colgroup = `<colgroup>${widths.map(w => `<col style="width:${(w * 100).toFixed(2)}%">`).join('')}</colgroup>`;
+
 const thead = `<thead><tr>${header.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>`;
 const tbody = body.map(cells => {
   const tds = header.map((h, i) => {
@@ -100,10 +157,10 @@ const html = `<!DOCTYPE html>
 <title>${esc(project ? project + ' · ' : '')}${esc(title)}</title>
 <style>
 /* 大厂文档排版规范：黑体标题 / 宋体正文小四 / Times New Roman 西文 / 1.5 倍行距 / A4 页边距 2.54cm·3.17cm */
-@page { size: A4; margin: 2.54cm 3.17cm; }
+@page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 2.54cm 3.17cm; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #f0f0f0; color: #1a1a1a; font-family: "SimSun","宋体","Times New Roman",serif; font-size: 12pt; line-height: 1.5; }
-.page { max-width: 21cm; margin: 0 auto 24px; background: #fff; padding: 2.54cm 3.17cm; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+.page { max-width: ${PAGE_W}; margin: 0 auto 24px; background: #fff; padding: 2.54cm 3.17cm; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
 .cover { text-align: center; padding-top: 4cm; }
 .cover .doc-type { font-family: "SimHei","黑体",sans-serif; font-size: 14pt; letter-spacing: .5em; color: #444; }
 .cover h1 { font-family: "SimHei","黑体",sans-serif; font-size: 26pt; margin: 24px 0 48px; font-weight: 700; }
@@ -117,6 +174,12 @@ p, li { text-align: justify; }
 table.cases { width: 100%; border-collapse: collapse; font-size: 10.5pt; margin-top: 8pt; }
 table.cases th { font-family: "SimHei","黑体",sans-serif; font-weight: 700; background: #f2f2f2; border: 1px solid #8c8c8c; padding: 5px 6px; white-space: nowrap; }
 table.cases td { border: 1px solid #8c8c8c; padding: 5px 6px; vertical-align: top; }
+/* 明细表（v1.2.2）：固定布局 + 按内容量分配列宽 + 长串可断行——列多时自动布局的最小宽度会远超版心，表格溢出页面 */
+table.detail { table-layout: fixed; }
+table.detail th, table.detail td { padding: 4px; }
+table.detail th { white-space: normal; overflow-wrap: anywhere; }
+table.detail td { overflow-wrap: anywhere; }
+table.detail td code { white-space: normal; overflow-wrap: anywhere; }
 tr { page-break-inside: avoid; }
 thead { display: table-header-group; }
 td.prio { text-align: center; font-family: "SimHei","黑体",sans-serif; }
@@ -125,6 +188,7 @@ td.st-pass { color: #1c7c33; font-weight: 700; }
 td.st-fail { color: #c0392b; font-weight: 700; }
 td.st-block { color: #d48806; font-weight: 700; }
 td.st-na { color: #888; }
+td[class^="st-"] { white-space: nowrap; }
 code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #f5f5f5; padding: 0 3px; border-radius: 2px; }
 .summary { font-size: 10.5pt; background: #f7f7f7; border: 1px solid #d9d9d9; padding: 8px 12px; margin: 10pt 0; }
 @media print { body { background: #fff; } .page { box-shadow: none; margin: 0; max-width: none; } }
@@ -157,7 +221,8 @@ code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; backgrou
   </div>
 
   <h1>三、测试用例明细</h1>
-  <table class="cases">
+  <table class="cases detail">
+${colgroup}
 ${thead}
 <tbody>
 ${tbody}
@@ -170,4 +235,4 @@ ${tbody}
 `;
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, html, 'utf8');
-console.log(`OK 已生成 ${outPath}（用例 ${body.length} 条 · P0 ${p0}）`);
+console.log(`OK 已生成 ${outPath}（用例 ${body.length} 条 · P0 ${p0} · ${landscape ? 'A4 横向' : 'A4 纵向'}）`);
