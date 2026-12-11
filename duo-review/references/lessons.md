@@ -333,3 +333,8 @@
 ## 演练脚本与断言
 
 - **assess:auto-finish 复现「整命令崩溃/降级重试」的造态口径**（assess-auto-finish 工单07 验收实例）/ 考核全 state=3 时即使 --force 也「没有满足条件的考核」直接跳过，端到端打不到重算段 / 事务内三步造态：主表 `jx_assess SET state='1' WHERE ID=<考核ID>`（主键列是 ID 不是 R_assessID）、`jx_assessKPI SET state='1', endTime=过去时点`（过期判定用 KPI 子表 endTime）、再删目标子表行；Artisan::call 必须 try/catch 包住再 rollback——改前 TypeError 从 Artisan 冒泡会终止脚本导致 rollback 不执行库脏；rollback 后独立连接核对行数/状态恢复。
+
+## 环境与工具（补，2026-12-11）
+
+- **三环境三库三密码，走查登录先确认环境账号口径**（hsd-xinhuo mbo-relaunch-apply-dialog 工单02 实例）/ 预览/生产库密码与测试文档口径（333333）不同，走查代理拿文档密码登录三连败，主线又误从测试口径库和生产备份反查（用户红线：三环境数据库互相独立禁止混查）/ 登录前向用户确认该环境的账号密码口径（或按用户授权候选清单由代理真实 UI 尝试、命中即停、绝不扩大组合）；跨环境验证拿到的凭据/数据一律不迁移复用
+- **功能走查账号必须用真实使用角色**（同上实例）/ 总经理账号 userPermissions 仅 6 条不含功能权限码（v-permission 直接移除按钮），用高管账号走查 HR 功能会误判"按钮不存在"或覆盖不到真实视角（用户中途纠正口径）/ 从 docs/10-测试账号信息.md 的角色表选与功能使用者同角色的账号（HR 功能用 HR 经理），并在走查记录里写明所用账号与角色
