@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.6（2026-12-12）
+
+- duo-review 1.5.6：lessons 4 条（merchant-contract 工单04 验收实例 + 02/04 演练实例）——①校验类改动的演练必须含「按前端源码真实构造的载荷」正例 + 校验字段缺失负例钉子（合成载荷显式带 shop_id 掩盖了硬校验断真实端，30/0 全绿但线上合法结算全拒）；②同前缀演练并行互踩，工单简报写明互斥约束；③演练脚本 MYSQL_TCP_PY 类共享路径变量必须 export，否则子进程清理静默空转；④FastAdmin 插件 Redis 配置副本（addons/*/config.php）独立于应用配置，容器内 host 用服务名，失败谱「负例绿、成功路径全空」先查它。顺带清理 lessons 里残留的 `>>>>>>> Stashed changes` 冲突标记。
+- duo-dispatch 1.5.5：lessons 2 条——①并行组票分叉合入形态定例：rebase 后 ff 线性合入（用户 2026-12-12 拍板），共享 tests/lib 两侧验收代修先 diff 同步再 rebase，合并后 Comments 记新旧号映射；②web-gate 对纯 PHP 后端票不适用，手动等价三件套（php -l stdin 逐文件 + 红线计数 grep + 调试残留 grep），代修后复跑取最终值归档。
+
 ## 1.18.5（2026-12-12）
 
 - duo-dispatch 1.5.4：lessons 新增——单时间戳表的模型简报必须提示「置空 updateTime」（merchant-contract 工单01 实例：Notice 模型按通用惯例声明 updatetime 字段而表无此列，autoWriteTimestamp 下 create() 写入 Unknown column，首个写入方才炸；简报环境教训节加「`$updateTime=''` 参照 MoneyLog 惯例」，验收侧逐个核对 updateTime 声明与表列一致）。

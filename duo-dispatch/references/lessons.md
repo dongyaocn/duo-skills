@@ -184,10 +184,12 @@
 - **子模块实施票的 dispatch 命令三处特化**（hsd 工单01 实例） / worktree 按"主仓库"约定建在主仓会把提交落错仓库：实施仓库是 git 子模块时 worktree 须建在子模块仓库上，`.git` 是 gitfile、实际 git dir 在主仓 `.git/modules/<子模块>/`——`--add-dir` 第一条指向该实际 git dir（而非 `<主仓库>/.git`）；完成报告住主项目 `.scratch`（worktree 内没有），需追加第三条 `--add-dir <主项目>/.scratch` 最小授权 / 简报 DoD 写报告主项目绝对路径并注明"不随子模块分支提交"。
 - **两路 codex 可以并行，但不要再叠加子代理**（plan-044，2026-12-01 09:30）/ 两路 codex 加一个调研子代理同时跑，7 分钟后两路 codex 一起被 429 打断 / 同一模型服务账号的并发请求过密 / 并发上限按「2 路 codex」执行；调研子代理等其中一路交付后再派，或改内联；被打断的轮次换日志名重试，半成品保留并在现场简报末尾加「续做说明」。
 - **调研类子代理要用能写文件的类型，并指定结论落盘路径**（工单04）/ 只读类型的调研子代理没法落盘，结论只能整篇回传 / 类型选错 / 要落盘的调研用带写权限的通用类型，硬约束里写明「除结论文件外只读」；回传只要要点与路径。
+- **并行组票分叉合入形态：rebase 后 ff 线性合入（用户 2026-12-12 拍板惯例）**（merchant-contract 02/04 实例）/ 并行票从同一基线各自分叉实施，先合入票使后合入票无法 ff-only——验收 skill 铁律禁止擅自 merge commit，卡合入步等裁决打断流水线 / 零文件交集聚证后 rebase 实施分支到 develop 再 ff（保持线性惯例）；唯一交集文件（共享 tests/lib 等）两侧验收代修会各自改，rebase 前先 `git show <两侧>:<文件> | diff` 同步内容——内容一致则重放零冲突；合并后在工单 Comments 记录新旧提交号映射（报告引用旧号失效）。
 
 ## 简报内容与契约
 
 - **web-gate 规则清单路径必须写 worktree 根相对全路径（PHP 后端票易漏子目录前缀）**（assess-auto-finish 工单07 实例）/ 规则行路径写 `app/Services/...` 少了 `xinhuo-boot/` 前缀，existsSync false → 计数恒 0 误报 FAIL，差点据此打回正确交付 / 写规则清单时 `ls <worktree>/<路径>` 逐条验证文件真实存在；闸门 FAIL 先核对路径再看代码，规则文件路径以 `git diff --name-only` 输出为准。
+- **web-gate 对纯 PHP 后端票不适用，须手动等价闸门清单**（merchant-contract 01/02/04 实例，2026-12-12）/ web-gate 面向前端产物（组件来源/规则清单/卫生 grep），PHP 票没有对应面，闸门空转形同虚设 / PHP 票验收前手动等价三件套：`php -l`（docker php-app stdin 逐文件）+ 红线计数 grep（新增行特判/放行写法/口令关键词，只报计数）+ 调试残留 grep（var_dump/dd/print_r）；代修后复跑一遍取最终提交上的值归档。
 - **web-gate 硬校验 package.json，PHP 后端仓需临时兼容文件跑闸**（assess-auto-finish 工单07 实例）/ 脚本入口 `fs.existsSync(worktree/package.json)` 不过直接 exit 2，Laravel 仓没有该文件 / 临时 `echo '{}' > package.json` 跑完即删（实施方同款手法）；`--paths` 必须显式列 PHP 改动文件——不给时默认只查 `.vue`，规则清单也会随 files 集合落空。
 - **弹窗类简报的参考实现模板，footer 全部按钮都要带 data-testid**（hsd-xinhuo mbo-relaunch-apply-dialog 工单01 实例，2026-12-09）/ 简报 §3.2 模板只给主提交按钮写了 data-testid，取消按钮没写——Standards 轴按仓库「所有操作按钮必填」规范报出顺带修（根源在简报模板，责任在编排方），走验收代修追加提交才收口 / 编排方写弹窗参考实现时，footer 的每个按钮（提交/取消/次操作）逐个写 data-testid（命名 `{模块}_{功能}_{操作}`），并与闸门规则清单同步；验收代修的 1 行属性增量由编排方逐行核对代替双子代理重审即可，裁决里写明
 - **web-gate 组件来源轴对 uni-app 等带内置组件栈的仓会误报**（seat-workbench-v2 票09 验收实例，2026-12-09）/ uni-app 页面模板里的 `scroll-view` 等内置组件经 PascalCase 归一后查不到注册表，闸门①报「没有来源」FAIL，实为基线存量（bb6a16f:3 既有）非实施引入 / uni-app 栈跑闸门加 `--allow ScrollView` 等内置组件豁免；豁免前先核 diff——实施方零相关行才算误报，规则有误报以人工判读为准。

@@ -144,7 +144,9 @@
 - **断关联类夹具的假值被外键拦截，批处理静默停、后续测试照跑**（hsd-xinhuo assess-auto-finish-recalc 工单01 实例，2026-12-04）/ `UPDATE 子表 SET 关联ID='x'` 报 ERROR 1452（外键 REFERENCES 主表 ID），同批的验证 SELECT 不执行且 stderr 被吞——夹具从未生效，第一次「成功输出」其实是夹具无效态的产物，代码逻辑推演（应触发告警）与实测矛盾到死结 / 断关联夹具改为指向另一条真实主表行（外键合法、效果等同）；夹具每步单独执行并 SELECT 验证，不与断言混批、不吞 stderr；纸面矛盾时用重放实验定性（同夹具重跑，对照输出形态与 log 增量行）。
 - **mvn 输出里的计时行不可能逐字复现**（plan-044 工单35 r7）/ 报告贴的是当次运行的 `Total time` 与各测试类耗时，复跑必然不同 / 复跑比对把计时行列为已知差异（或比对前剔除），其余行必须逐字相同；把断言消息拼进输出时不要带时钟值，要带就先冻结时钟。
 - **沙箱无解释器的语法类交付，编排方冒烟必须实跑 php -l（stdin），grep/diff --check 抓不到结构括号缺失**（hsd-xinhuo assess-auto-finish-recalc 工单05 实例，2026-12-05）/ 实施方删死方法时把相邻方法的结束括号一并删掉，其自检（grep 计数、git diff --check、文件数）全绿，交付含 ParseError（`Unclosed '{'`）——三方核对齐但产物跑不起来 / 按门禁流程挂载版先跑 `php -l` 再谈断言；命中即回传真实报错原文续跑同 worktree（追加提交禁 amend，补救提交独立可追溯）；顺带教训：php -l 输出按文件逐条看，只 grep 计数会把 3 个里的 1 个失败埋掉。
->>>>>>> Stashed changes
+- **校验类改动的演练必须含「按前端源码真实构造的载荷」正例 + 校验字段缺失负例钉子**（merchant-contract 工单04 round 2 实例，2026-12-12）/ round 2 给结算链加 shop_id 硬校验（缺失即 error），演练 30/0 全绿但真实端必挂——三处真实前端结算载荷（立即购买/购物车/礼品卡购买）均不带 shop_id，演练合成载荷显式带 shop_id 恰好绕开了断裂面 / 校验类 diff 审查时先 grep 前端该接口全部调用点的载荷构造（字段集逐字段对），演练加一条真实形态正例（应成功）与一条缺失负例钉子（新校验口径不误伤）；双轴 Standards 轴把「新增输入校验 vs 前端真实载荷」列为固定审查点。
+- **同前缀演练并行互踩**（merchant-contract 02/04 实例，2026-12-12）/ 两票演练脚本同用 contract-test- 造数前缀，并行跑时 A 票造数被 B 票清理段删除，断言假失败 / 同前缀演练严格串行，工单简报写明互斥约束；造数前缀按票分配不同值可根治。
+- **演练脚本向子进程传 MYSQL_TCP_PY 类共享路径变量必须 export**（merchant-contract 02/04 实例，2026-12-12）/ 脚本把 mysql_tcp.py 路径赋值给变量但未 export，bash 子进程（清理函数、嵌套脚本）里读空 → 残留清理静默空转 / 共享变量统一 export；清理后对触碰的每张表 COUNT 复核归零（与「环境还原结论按表核数」条互证）。
 ## 后端框架与数据库
 
 - **TP5.0 模板无 `|raw` 过滤器** / 视图写 `{$var|raw}` 即编译 fatal / admin 视图一律裸 `{$var}` 输出（php -l 查不出模板函数，视觉步骤才暴露）。
@@ -175,6 +177,7 @@
 - **TP5.0 `(clone $query)->count()` 丢 where 绑定 → SQLSTATE 2031**（pc-merchant-trace 工单02 实例，2026-12-02）/ 分页列表先 `count()` 再 `select()` 复用同一 Query 的 clone，count 后绑定参数被清空，select 报 `Invalid parameter number: number of bound variables does not match number of tokens` → 500 / count 与 select 各用闭包构建器重新构建（`function($q) use (…) { return $this->goodsQuery($q, …); }` 交给 `paginate()`），不复用已 count 过的 Query 实例；审查对「clone 同一 Query 做 count + select」逐处过目。
 - **非 XHR 请求下 TP5 index 模块 `error()` 返回 HTML 提示页，XHR 下才 JSON**（同上实例）/ 演练脚本裸调拒绝镜头拿到标题「温馨提示」的 HTML，JSON 解析炸 / 期望 JSON 的调用一律带 `X-Requested-With: XMLHttpRequest`；与 L118「AJAX GET 走 json_encode 分支」是一体两面：XHR 头只给真正期望 JSON 的接口，取 HTML 页时裸 GET。
 - 新加的查询路径在「结果为空」时必然报错 / 查到空列表后没有早退，直接进了组装方法，里面的 `.in(列, 集合)` 在集合为空时被 MyBatis-Plus 拼成 `IN ()` / 老路径有早退，新路径照着写的时候漏了；对应的单测又只覆盖了老路径 / 审查新分支时对照老分支的空结果处理；用例要专门造「零数据」走新路径。
+- **FastAdmin 插件 Redis 配置副本独立于应用配置，容器内 host 必须用服务名**（merchant-contract 04 验收实例，2026-12-12）/ 本地 docker 环境 `addons/wanlshop/config.php:395` 插件自带 Redis 配置 host=127.0.0.1（容器内拒连，应为服务名 redis）——凡结算/下单成功路径触 WanlSdk 即空响应，拦截/拒绝路径不触 SDK 正常返回，演练失败谱呈「负例全过、成功路径全空」；实施方自报全绿是在自起栈（redis 正常）跑的，编排方复跑才暴露 / 失败谱出现「负例绿、正例空」先查容器日志 Connection refused 与 addons/*/config.php 插件配置副本（host 改服务名可临时修，跑完还原）；插件配置不在 application/extra 下，演练挂载/还原清单别漏。
 
 ## 前端与视觉验证
 
