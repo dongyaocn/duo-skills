@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.8（2026-12-13）
+
+- duo-review 1.5.8：lessons 2 条（merchant-contract 工单05 验收实例，2026-12-13）——①TP5.0 `(clone $query)->count()` 丢绑定参数报 PDO 2031：clone 只浅拷贝 Query，Builder 内部 `$query` 引用仍指原对象，绑定值绑到原对象、clone 体 getBind() 空 → SQL 留命名占位符无值可绑（空表 count 不崩、带条件首次执行才崩，隐蔽性强）；对策：count 与列表各自独立建链，验收 grep `clone $query` 逐处过目、容器内手工同款 SQL 直连复现是铁证。②多轮失败报错文案相同 ≠ 同根因：三轮脚本缺陷链 1054「Unknown column 'normal' in 'field list'」文案完全相同（漏列→列值错位→变量拆解错位），MySQL 对 VALUES 元组裸标识符同样报 field list 文案；对策：连续同文案报错先取最小同款 SQL 容器直连手工执行作对照，别顺着文案猜。
+- duo-dispatch 1.5.6：lessons 1 条（同实例）——api 模块票简报必须写死 URL 多级形态与响应包装形态：实施方把 URL 写成 `merchant/contract/*`（少 `wanlshop/` 前缀单级解析 404）、`return json()` 裸形态（违反 uniapp 拦截器 `res.code === 1` 契约，成功响应当失败处理），门禁 2 轮全断在脚本侧、业务断言 0 覆盖下两处合规缺口险些合入；对策：简报契约节给同模块在产先例作锚（URL 引 pages/merchant/*.vue 真实调用形态、响应引 Api 基类 `$this->success()` 包装），并要求演练断言按包装形态写——断言形态即第三重契约锚点。
+
 ## 1.18.7（2026-12-13）
 
 - duo-review 1.5.7：lessons 1 条（merchant-contract 工单03/10 验收实例，2026-12-12 同日两次撞同坑）——挂载式冒烟（cp worktree 文件进主仓跑演练→trap 还原）的还原函数只 `git checkout --` 已跟踪文件，分支「新增」文件在主仓是未跟踪残留删不掉，恰为 ff 合并要写入的路径时 `would be overwritten by merge` 中止；对策：还原函数对挂载清单里 `--diff-filter=A` 的新增文件逐个 rm + 还原后断言 status 净，合并被挡时 md5 对比残留与分支头一致再移除、不一致即停。
