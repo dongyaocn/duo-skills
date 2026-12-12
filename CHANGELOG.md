@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.7（2026-12-13）
+
+- duo-review 1.5.7：lessons 1 条（merchant-contract 工单03/10 验收实例，2026-12-12 同日两次撞同坑）——挂载式冒烟（cp worktree 文件进主仓跑演练→trap 还原）的还原函数只 `git checkout --` 已跟踪文件，分支「新增」文件在主仓是未跟踪残留删不掉，恰为 ff 合并要写入的路径时 `would be overwritten by merge` 中止；对策：还原函数对挂载清单里 `--diff-filter=A` 的新增文件逐个 rm + 还原后断言 status 净，合并被挡时 md5 对比残留与分支头一致再移除、不一致即停。
+
 ## 1.18.6（2026-12-12）
 
 - duo-review 1.5.6：lessons 4 条（merchant-contract 工单04 验收实例 + 02/04 演练实例）——①校验类改动的演练必须含「按前端源码真实构造的载荷」正例 + 校验字段缺失负例钉子（合成载荷显式带 shop_id 掩盖了硬校验断真实端，30/0 全绿但线上合法结算全拒）；②同前缀演练并行互踩，工单简报写明互斥约束；③演练脚本 MYSQL_TCP_PY 类共享路径变量必须 export，否则子进程清理静默空转；④FastAdmin 插件 Redis 配置副本（addons/*/config.php）独立于应用配置，容器内 host 用服务名，失败谱「负例绿、成功路径全空」先查它。顺带清理 lessons 里残留的 `>>>>>>> Stashed changes` 冲突标记。

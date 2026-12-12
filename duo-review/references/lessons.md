@@ -256,6 +256,7 @@
 - **变基中途 `git branch --show-current` 是空的**（同上）/ 重放过程中处于游离头，按「分支名为空即异常」的断言会误停 / 变基中途的分支名看 `rebase-merge/head-name`（worktree 里在该 worktree 的 gitdir 下）；登记脚本的分支断言放在变基完成之后再跑。
 - **合入脚本的断言对象写错：拿「本轮增量」的数去断言整条合并带**（工单35 合入）/ 前置校验里有「上一轮头..分支头 = 2 个文件」的增量断言，合并后复制了一行去断言 `主干旧头..HEAD`，实际是 11 个文件；合并已发生，脚本停在断言上 / 合并前与合并后的断言各写各的基数：合并后按 `git diff --name-only <主干旧头>..HEAD | wc -l` 现取，并与事先记下的合并带文件数比对；合并后的续做脚本独立成文，不靠改一行重跑。
 - **临时容器以 root 写过 worktree 后，`git worktree remove --force` 删不动**（chat-im/21 验收实例，2026-12-05）/ 取证会话把 worktree 挂进临时容器跑演练，容器内 root 写的 `runtime/` 日志使宿主用户删除报 Permission denied；worktree 注册已清而目录残留，现场出现「列表无此 worktree 但目录在」的半清态 / 清理前 `find <worktree> -user root` 预检；remove 失败时 `rm -rf` 兜底后以 `worktree list` 与目录消失双确认，`--force` 丢弃范围仍限 `.duo-*` 运行产物，root 残留属运行日志一并删除如实记录。
+- **冒烟挂载把分支新增文件 cp 进主仓后，`git checkout --` 还原不掉未跟踪残留，快进合并被挡**（merchant-contract 工单03 验收实例，2026-12-12）/ 挂载式冒烟（cp worktree 文件 → 主仓跑演练 → trap 还原）的还原函数只做 `git checkout -- application/`，分支「新增」的文件在主仓是未跟踪文件，checkout 不删它；同一文件恰是 ff 合并要写入的路径 → `would be overwritten by merge` 中止（merchant-contract/05 的挂载残留同样在位，等该票验收处理）/ 挂载冒烟的还原函数对「挂载清单里的新增文件」逐个 rm（`git diff --name-only <基线> --diff-filter=A` 取清单），还原后断言 `git status --short` 中已跟踪文件为零且挂载路径无残留；ff 合并被未跟踪文件挡时，先 md5 对比残留与分支头一致再移除，不一致即停。
 
 ## 环境与工具
 
