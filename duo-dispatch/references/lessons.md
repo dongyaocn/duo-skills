@@ -7,6 +7,7 @@
 
 ## 简报内容与契约
 
+- **单时间戳表的模型简报必须提示「置空 updateTime」**（merchant-contract 工单01 实例，2026-12-12）/ 简报给了表结构（无 updatetime 列）又要求「按 FastAdmin 模型惯例写」，实施方写 `autoWriteTimestamp='int'` 时按通用惯例声明 `protected $updateTime = 'updatetime'`——TP5 在 `Notice::create()/save()` 时把不存在的列写进 INSERT，后续首个写入方（防重日志票）才炸 Unknown column；实施沙箱无库，原生 SQL 冒烟不走 ORM 也测不出 / 简报含「只有 createtime 的日志/流水型表」时，环境教训节加一句「模型须 `protected $updateTime = '';`（参照仓内 MoneyLog.php 惯例）」，验收侧对这类模型逐个核对 updateTime 声明与表列一致。
 - **简报构建/自检命令须兼容 codex 沙箱**（performance-appraisal 工单01/03 实例）/ 简报环境教训节给的构建命令是编排侧实测形态（如 WSL 经 cmd.exe interop 调 Windows Maven），codex bubblewrap 沙箱把 interop 挡掉（UtilBindVsockAnyPort）实施方跑不了，只能自行变通（本例自寻 WSL 原生 mvn 通路）且未必申报 / 环境教训节声明「所给命令为编排侧形态；沙箱内不可跑时自行找等效通路执行，并在报告偏离节申报所用命令」，避免验收期才发现测试没按指定命令跑。
 - **子模块仓票的 migration/seed/schema 等主仓真源交付物，路径必须写主仓绝对路径并配套沙箱授权**（performance-appraisal 工单01 实例）/ 简报笼统写「落 docs/db/migrations/」未区分主仓/子仓，实施方在子模块仓 worktree 内误建并行 docs/db/ 目录（与主仓 20+ 既有 migration 分叉），且沙箱只授权了主项目 .scratch、想写对也没权限 / 简报逐文件写明归属仓与绝对路径；主仓真源文件要么追加 `--add-dir <主仓>/docs`（或对应目录）授权实施方直写，要么明示「写在 worktree 临时位置、编排方验收时归位主仓」。
 - **简报必含"环境教训"节**：目标机器的已知陷阱必须前置告知实施方（从 `duo-review/references/lessons.md` 的「演练脚本与断言」「后端框架与数据库」节同步最新清单——TP5 模板过滤器/朴素幂等 SQL/勿显式 COLLATE/enum 字符串 UPDATE 等），否则实施方会在沙箱里重踩一遍才交付。

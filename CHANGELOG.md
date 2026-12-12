@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.5（2026-12-12）
+
+- duo-dispatch 1.5.4：lessons 新增——单时间戳表的模型简报必须提示「置空 updateTime」（merchant-contract 工单01 实例：Notice 模型按通用惯例声明 updatetime 字段而表无此列，autoWriteTimestamp 下 create() 写入 Unknown column，首个写入方才炸；简报环境教训节加「`$updateTime=''` 参照 MoneyLog 惯例」，验收侧逐个核对 updateTime 声明与表列一致）。
+
 ## 1.18.4（2026-12-11）
 
 - duo-review：lessons 补两条——三环境三库三密码（走查登录先确认环境账号口径，禁止跨环境混查混用凭据）；功能走查账号必须用真实使用角色（高管账号无功能权限码，v-permission 移除按钮会误判）
