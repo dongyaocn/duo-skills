@@ -181,6 +181,8 @@
 
 ## 前端与视觉验证
 
+- **FastAdmin/Layer 弹层容器别用 .hidden class 隐藏——bootstrap `!important` 压过 layer 的 inline show**（merchant-contract 工单07 验收实例，2026-12-13）/ 录入弹层容器 `<div class="hidden">` 页面载入即渲染 + `Layer.open(type:1)` 打开后表单不可见：bootstrap 3 `.hidden{display:none!important}` 优先级压过 layer.js 的 inline display 恢复，弹层壳在、内容空白，编号已回填进不可见输入框——node --check/静态闸门/双轴审查全过，只有真浏览器 isVisible() 断言暴露 / 隐藏弹层容器一律 inline `style="display:none"`（layer 的 inline show 同层可覆盖），不用 .hidden/.hide 等 bootstrap 显隐 class；弹层类交付的视觉取证必须真实点击打开并断言关键内容 isVisible()。
+
 - **视觉验证是全量步骤不是取样**（Vue/前端向，工单03 exam_web 实例）/ 只走列表页、预览页"点不进去"就绕过 → round 1 漏检 preview 整页空白，round 2 才暴露多打一轮 / 每条新路由必须导航 + 每个入口按钮真实点击 + URL 断言；reject 判据已齐也不得提前收口；未走到的页面清单显式列在反馈里。
 - **「点击后 URL 不动 / 正文空白」本身就是缺陷信号** / 不是走查障碍而是 setup 抛错/路由挂起的直接症状（工单03：preview setup TypeError + 导航毒化）/ 当场追根因，禁止绕过。
 - **静态证据不可替代渲染** / lint 全绿 + file:line 审查通过 ≠ 页面能渲染——EP 表头白名单静默丢列这类缺陷只有视觉步骤能抓（工单03：四级表头只剩类级 7 列，lint 零错误）/ 凡 UI 改动必跑视觉步骤，无豁免。
@@ -300,6 +302,8 @@
 
 - **wsl.exe 内联 bash -c 的 $PWD 在 cd 后不可信，闸门静默查错目录**（merchant-contract 工单06 验收实例，2026-12-13）/ `wsl.exe -- bash -c 'cd ~/duo-worktrees/... && node web-gate.mjs --worktree "$PWD" ...'` 中 `$PWD` 展开仍为调用方 cwd（/mnt/e 主仓）——闸门在主仓跑，报「检查 0 个 .vue；规则 29 条（不过 26 条）」FAIL；不带 --rules 时 0 规则直接 PASS（假绿）/ 多命令序列一律落 .sh 脚本（Write 到项目 temp/）再 `wsl.exe bash <脚本>`，脚本内 cd 后的 `$PWD` 才可信；汇总行「检查 0 个 .vue」是查错目录的直接信号，先核 worktree= 回显再看规则结论。
 
+- **FastAdmin 菜单父不能挂 ismenu=0 的权限根，子菜单成孤儿被树丢弃**（merchant-contract 工单07 验收发现·01 票事故，2026-12-13）/ 菜单 SQL 取 `name='wanlshop'` 根节点（rule 85「B2B2C商城」，pid=0 且 **ismenu=0**）作父，两条 ismenu=1 子菜单入库后在左侧栏不可见——FastAdmin 菜单树只渲染 ismenu=1 节点及其可见父链，「根组存在」≠「可作菜单父」；菜单缓存在 Redis 键 `snsxny_cache___menu__`（3600s），只清 runtime 无效 / 建菜单 SQL 前 `SELECT id,pid,name,ismenu FROM fa_auth_rule WHERE name LIKE '<域>%'` 核结构——v_pid 锚「同域既有 ismenu=1 顶级菜单的 pid」（取不到兜底 0 顶级，兜底语义一致），入库后浏览器实测菜单可达并清对应 Redis 缓存键再取证；上票留档类风险条目（如「根组缺失时落 pid=0」）要复查其未覆盖的变体形态。
+
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。
@@ -346,3 +350,4 @@
 - **功能走查账号必须用真实使用角色**（同上实例）/ 总经理账号 userPermissions 仅 6 条不含功能权限码（v-permission 直接移除按钮），用高管账号走查 HR 功能会误判"按钮不存在"或覆盖不到真实视角（用户中途纠正口径）/ 从 docs/10-测试账号信息.md 的角色表选与功能使用者同角色的账号（HR 功能用 HR 经理），并在走查记录里写明所用账号与角色
 - **TP5.0 `(clone $query)->count()` 丢绑定参数报 PDO 2031**（工单05 验收实例，控制器真实缺陷）/ clone 只浅拷贝 Query 属性，但 Builder 内部 `$query` 引用仍指向**原对象**：buildSql 时 where 值经 `$this->query->bind(...)` 绑到原对象，clone 体 `getBind()` 取到空数组，SQL 留 `:where_AND_shop_id` 占位符无值可绑 → 2031「No data supplied for parameters」（错误页 Error SQL 实证占位符；空表 count 不崩、有条件首次执行才崩，具有隐蔽性）/ count 与列表**各自独立建链**（`Db::name()->where(...)->count()` × 2，merchant/Order.php:122 先例）；验收时 grep 控制器 `clone $query` 逐处过目，手工同款 SQL 直连容器 PDO 复现是铁证手段。
 - **多轮失败报错文案相同 ≠ 同根因，先手工复现排除法**（工单05 验收实例）/ 三轮脚本缺陷链的 1054「Unknown column 'normal' in 'field list'」报错文案完全相同（漏列→列值错位→变量拆解错位三案同文案），第 4 处根因（三元组拆解贪婪度）被文案掩护差点误归因 / MySQL 对 **VALUES 元组里的裸标识符**同样报「Unknown column … in 'field list'」——不只在列清单；连续同文案报错先取"最小同款 SQL 容器内直连手工执行"作对照（手工 affected=1 即证明 SQL 形态无误、问题在脚本变量层），别顺着文案猜。
+- **tests/lib/mysql_tcp.py 对 UPDATE/写语句超时，容器内直连是兜底通路**（merchant-contract 工单07 验收代修实例，2026-12-13）/ 同一脚本同参数 SELECT 稳定返回，UPDATE 两次 `MySQL TCP error: timed out`（最小文本协议客户端的写语句路径卡死，与库负载无关——docker stats mysql-db 0.30%）/ 写语句改 `docker exec mysql-db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "..."'`（容器 env 引用凭据不落输出；`2>&1 | grep -v Warning` 防口令随警告行回显——注意 mysql 容器变量名是 MYSQL_USER 不是 MYSQL_USERNAME，用错时 `-p"$MYSQL_USERNAME"` 展开空值会把口令值拼进报错回显）。
