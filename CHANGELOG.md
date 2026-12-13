@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.10（2026-12-13）
+
+- duo-dispatch 1.5.8：lessons 1 条（merchant-contract 工单09 验收实例，2026-12-13）——方向性 UI 条件简报给期望表达式字面，不给语义描述：简报写「`rows.length < total` 时下一页可用」语义正确，实施方把同条件反向塞进 `:disabled`（服务端分页非末页恒真→按钮永久禁用，31 条场景 UI 翻页全断），双轴审查+在线取证双源实锤后才代修一行收口 / 对策：disabled/enabled、正/反向类 UI 条件简报直接给期望表达式字面（如 `:disabled="page >= pages || listLoading"`）——语义描述（「X 时可用」）会被方向相反地实现，且给字面后闸门规则可锚同一字面做静态断言。
+
 ## 1.18.9（2026-12-13）
 
 - duo-review 1.5.9：lessons 1 条（merchant-contract 工单06 验收实例，2026-12-13）——wsl.exe 内联 bash -c 的 `$PWD` 在 cd 后不可信，闸门静默查错目录：`wsl.exe -- bash -c 'cd <worktree> && node web-gate.mjs --worktree "$PWD" ...'` 中 `$PWD` 展开仍为调用方 cwd（/mnt/e 主仓），闸门在主仓跑出「检查 0 个 .vue」FAIL（带 --rules）或 0 规则假 PASS（不带）；对策：多命令序列一律落 .sh 脚本再 `wsl.exe bash <脚本>`，脚本内 cd 后的 `$PWD` 才可信——「检查 0 个 .vue」是查错目录的直接信号，先核 worktree= 回显再看规则结论。
