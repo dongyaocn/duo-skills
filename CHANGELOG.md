@@ -2,6 +2,12 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.13（2026-12-14）
+
+- duo-review lessons「前端与视觉验证」新增 2 条（merchant-contract 工单11 三轮浏览器回归实证，2026-12-14）——①iframe 销毁后 `window.top` 活引用变 null（Chromium detach 行为），落点类顶层操作必须回调首行捕获引用：closetaps 先关自身 → iframe detach → 后续 `top.window.$()` 静默中断（异常被吞、pageerror=0），修 url 口径与顺序都白修，关自身按 contentWindow 身份定位、激活用菜单锚直接 click（Backend.api.addtabs 主路径对带 .active 的菜单 li 触发 dblclick 是 no-op）；②FastAdmin addtabs 裸拼面（title span 裸拼 + `a[url='{url}']` 属性选择器），首个动态 title/url 调用方必须五实体转义（&<>"'，`.text().html()` 技巧不转义引号）+ URL 补 %27/%22（encodeURIComponent 不编码引号，单引号击穿选择器=死按钮）。
+- duo-dispatch lessons「简报内容与契约」新增 1 条：动态数据进框架 API 裸拼面的转义要求必须随条款写进简报——「tab 标题带 {动态字段}」类条款不提转义，实施忠实执行即把商户可控串送进裸拼面，验收判阻塞定责编排方（3 轮浏览器回归代价）；「组合形态推演」要覆盖「动态值 × 框架裸拼面」象限。
+- duo-dispatch lessons「环境与部署」新增 1 条：web-gate --base 传短号在 execFileSync 环境下解析失败（同 worktree 手动 git 却成功），一律传完整 SHA（rev-parse HEAD 取全串），短号失败换全串重跑即过。
+
 ## 1.18.12（2026-12-13）
 
 - duo-ui 1.1.0：基准线「表单」类新增 2 条（merchant-contract 工单08 用户实测驱动，2026-12-13）——①弹层内首元素与层标题间安全间距 ≥12px 不贴 title（贴住被误读为上方还有未显示内容）；②大表单（分节/字段多）用独立页不用弹层，弹层只装轻量表单（用户拍板「大表单用单独的页面」）；反模式清单新增 2 条（弹层首个表单控件贴标题零间距、大表单塞进弹层）。
