@@ -2,7 +2,7 @@
 name: duo-ui
 description: UI 视觉设计——HTML 高保真设计稿（多屏多态+两轮拍板确认流）对照实现差异评审、设计规范 token 提炼；确认后的稿作为工单视觉基准直通 duo-intake
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # UI 视觉设计（duo-ui）
@@ -73,7 +73,7 @@ metadata:
 
 - **可访问性**：图标按钮需可访问名（uniapp 用 aria-label/文案兜底）；表单控件配 label；语义标签优先；图片有 alt 语义。
 - **焦点与键盘**：可交互元素有可见焦点态；不裸删 outline；弹层关闭后焦点归还触发元素。
-- **表单**：正确 type/inputmode；不阻止粘贴；提交按钮请求前可点、请求中转 loading；错误内联在字段旁并聚焦首个错误；未保存离开有提示；占位符示例子而非重复 label。
+- **表单**：正确 type/inputmode；不阻止粘贴；提交按钮请求前可点、请求中转 loading；错误内联在字段旁并聚焦首个错误；未保存离开有提示；占位符示例子而非重复 label；弹层内首元素与层标题间有安全间距（≥12px）不贴 title——贴住会被误读为上方还有未显示的内容（2026-12-13 用户实测）；大表单（分节/字段多）用独立页不用弹层，弹层只装轻量表单（2026-12-13 用户拍板）。
 - **动效**：尊重 reduced-motion（H5）；只动 transform/opacity；不 transition:all（列属性）；动画可中断。
 - **排版**：省略号用 …；数字列 tabular-nums；标题 text-wrap:balance 防孤字。
 - **内容健壮性**：长文截断策略（line-clamp/break-words）；空态显式设计（空串/空数组不渲染破 UI）；用户输入按短/中/超长三档预演。
@@ -84,7 +84,7 @@ metadata:
 - **本地化**：日期/数字走 Intl 格式化不硬编码；品牌名与代码 token 防机翻。
 - **文案**：主动语态；按钮写具体动作（"保存 API Key"非"继续"）；计数用数字；错误信息带下一步而非只报问题。
 - **导航与状态**：筛选/tab/分页状态入 URL（H5）；破坏性操作必须确认或可撤销。
-- **反模式（见到就报）**：禁 user-scalable=no；onPaste+preventDefault；transition:all；裸 div onClick（应为 button）；图片无尺寸；大列表无虚拟化；图标按钮无可访问名；硬编码日期数字格式。
+- **反模式（见到就报）**：禁 user-scalable=no；onPaste+preventDefault；transition:all；裸 div onClick（应为 button）；图片无尺寸；大列表无虚拟化；图标按钮无可访问名；硬编码日期数字格式；弹层首个表单控件贴标题零间距；大表单塞进弹层。
 
 **输出格式**（高信噪比，按文件分组，`file:line - 问题` 一行一条，可修即给修法，无前言无总结）：
 
