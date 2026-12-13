@@ -298,6 +298,8 @@
 - **主线会话被工具层限流卡住几个小时**（plan-044 收官）/ 模型分类器限流，Bash 调用被拒，会话停住；挂在后台的批处理与启动器不受影响，照常跑完 / 长等待一律放后台任务并靠完成通知；恢复后先三源盘点现场（哪些跑完了、哪些没起），不重起、不重跑已完成的。
 - **同钥匙 codex 并发上限实证：4 会话并发即 429**（seat-workbench-v2 票09/10 验收实例，2026-12-09）/ 活体探测单发 HTTP 200 让人以为钥匙可用，实际 4 个 codex exec 并发同钥匙立刻 exceeded retry limit（并发限流非配额触顶），在跑 2 个时单发重试即可成功 / 编排方批量取证把 codex 会话并发压到 ≤3，被 429 的重试串行排队；pick --apply 对并发限流无效（它只看配额维度）——与 duo-test lessons「同一把钥匙上审查会话与主线并发会被限流」同源加强。
 
+- **wsl.exe 内联 bash -c 的 $PWD 在 cd 后不可信，闸门静默查错目录**（merchant-contract 工单06 验收实例，2026-12-13）/ `wsl.exe -- bash -c 'cd ~/duo-worktrees/... && node web-gate.mjs --worktree "$PWD" ...'` 中 `$PWD` 展开仍为调用方 cwd（/mnt/e 主仓）——闸门在主仓跑，报「检查 0 个 .vue；规则 29 条（不过 26 条）」FAIL；不带 --rules 时 0 规则直接 PASS（假绿）/ 多命令序列一律落 .sh 脚本（Write 到项目 temp/）再 `wsl.exe bash <脚本>`，脚本内 cd 后的 `$PWD` 才可信；汇总行「检查 0 个 .vue」是查错目录的直接信号，先核 worktree= 回显再看规则结论。
+
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。

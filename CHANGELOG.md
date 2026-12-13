@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.9（2026-12-13）
+
+- duo-review 1.5.9：lessons 1 条（merchant-contract 工单06 验收实例，2026-12-13）——wsl.exe 内联 bash -c 的 `$PWD` 在 cd 后不可信，闸门静默查错目录：`wsl.exe -- bash -c 'cd <worktree> && node web-gate.mjs --worktree "$PWD" ...'` 中 `$PWD` 展开仍为调用方 cwd（/mnt/e 主仓），闸门在主仓跑出「检查 0 个 .vue」FAIL（带 --rules）或 0 规则假 PASS（不带）；对策：多命令序列一律落 .sh 脚本再 `wsl.exe bash <脚本>`，脚本内 cd 后的 `$PWD` 才可信——「检查 0 个 .vue」是查错目录的直接信号，先核 worktree= 回显再看规则结论。
+- duo-dispatch 1.5.7：lessons 1 条（同实例）——闸门规则清单定稿前对同文件正则集做子串冲突空跑：同文件「作废」=0 与「已作废」≥1 字面互斥，实施方为两面满足把标签写成 `'已'+'作'+'废'` 拼接串（规则游戏的产物），闸门双 PASS 但业务语义被扭曲，同缺陷在另一会话直书未迁就、表现随机，定责在规则清单而非实施；对策：定稿前空跑检查任一 =0 规则正则是否为另一 ≥N 规则正则的子串（lookbehind/词边界豁免或合并规则），diff 见相邻字符串拼接信号按编排方规则缺陷定责，修复规则后要求还原直书再收口，该轮不计 Rejects。
+
 ## 1.18.8（2026-12-13）
 
 - duo-review 1.5.8：lessons 2 条（merchant-contract 工单05 验收实例，2026-12-13）——①TP5.0 `(clone $query)->count()` 丢绑定参数报 PDO 2031：clone 只浅拷贝 Query，Builder 内部 `$query` 引用仍指原对象，绑定值绑到原对象、clone 体 getBind() 空 → SQL 留命名占位符无值可绑（空表 count 不崩、带条件首次执行才崩，隐蔽性强）；对策：count 与列表各自独立建链，验收 grep `clone $query` 逐处过目、容器内手工同款 SQL 直连复现是铁证。②多轮失败报错文案相同 ≠ 同根因：三轮脚本缺陷链 1054「Unknown column 'normal' in 'field list'」文案完全相同（漏列→列值错位→变量拆解错位），MySQL 对 VALUES 元组裸标识符同样报 field list 文案；对策：连续同文案报错先取最小同款 SQL 容器直连手工执行作对照，别顺着文案猜。
