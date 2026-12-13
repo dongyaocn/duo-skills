@@ -2,6 +2,12 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.12（2026-12-13）
+
+- duo-ui 1.1.0：基准线「表单」类新增 2 条（merchant-contract 工单08 用户实测驱动，2026-12-13）——①弹层内首元素与层标题间安全间距 ≥12px 不贴 title（贴住被误读为上方还有未显示内容）；②大表单（分节/字段多）用独立页不用弹层，弹层只装轻量表单（用户拍板「大表单用单独的页面」）；反模式清单新增 2 条（弹层首个表单控件贴标题零间距、大表单塞进弹层）。
+- duo-review lessons「前端与视觉验证」新增 1 条：双层弹窗与贴标题是用户一上手就否的形态缺陷，走查直达按钮必点必数层——btn-dialog iframe 装列表页+目标页 act 自动弹层组合成双层嵌套弹窗且内层被压缩，三源审查+离线取证全绿但用户一点就否；「组合后形态」类缺陷审查员静态看不出，靠真人走一步兜底。
+- duo-dispatch lessons「简报内容与契约」新增 1 条：写按钮/入口形态协议前先推演「目标页收到参数后做什么」的组合形态——弹层套弹层=两层+小面积，大表单简报一律写独立页形态，拿不准组合形态时写「整页跳转」兜底。
+
 ## 1.18.11（2026-12-13）
 
 - duo-review 1.5.10：lessons 3 条（merchant-contract 工单07 验收实例，2026-12-13）——①FastAdmin/Layer 弹层容器别用 .hidden class 隐藏：bootstrap 3 `.hidden{display:none!important}` 压过 layer.js 的 inline show，弹层壳在内容空白（编号已回填进不可见输入框），node --check/静态闸门/双轴全过只有真浏览器 isVisible() 断言暴露，隐藏容器一律 inline `style="display:none"`；②FastAdmin 菜单父不能挂 ismenu=0 的权限根（「B2B2C商城」wanlshop 根 ismenu=0），子菜单成孤儿被树丢弃，「根组存在」≠「可作菜单父」，v_pid 锚同域既有 ismenu=1 顶级菜单 pid（兜底 0），菜单缓存真身在 Redis 键 `snsxny_cache___menu__` 只清 runtime 无效，留档风险条目要复查未覆盖变体；③tests/lib/mysql_tcp.py 对 UPDATE 写语句超时（SELECT 稳定），写语句走 `docker exec mysql-db` 容器内直连（容器 env 引用凭据防回显；变量名 MYSQL_USER 非 MYSQL_USERNAME，用错时空展开会把口令拼进报错）。
