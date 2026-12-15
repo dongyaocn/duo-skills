@@ -4,6 +4,10 @@ skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按�
 
 ## 1.18.13（2026-12-14）
 
+## 1.18.14（2026-12-15）
+
+- duo-dispatch lessons 两条回灌（merchant-contract 工单12 验收实测）：演练脚本自调用清理段 `"$0"` 直调在无执行位 checkout（git 100644）下 permission denied 被吞 → 清理断言恒假 FAIL，对策 `bash "$0"` 不依赖执行位；闸门/冒烟 grep ERE pattern 的 `\$var` 被当行尾锚恒 0 命中，对策 `.` 通配或 `grep -F`。duo-dispatch 1.5.8 → 1.5.9。
+
 - duo-review lessons「前端与视觉验证」新增 2 条（merchant-contract 工单11 三轮浏览器回归实证，2026-12-14）——①iframe 销毁后 `window.top` 活引用变 null（Chromium detach 行为），落点类顶层操作必须回调首行捕获引用：closetaps 先关自身 → iframe detach → 后续 `top.window.$()` 静默中断（异常被吞、pageerror=0），修 url 口径与顺序都白修，关自身按 contentWindow 身份定位、激活用菜单锚直接 click（Backend.api.addtabs 主路径对带 .active 的菜单 li 触发 dblclick 是 no-op）；②FastAdmin addtabs 裸拼面（title span 裸拼 + `a[url='{url}']` 属性选择器），首个动态 title/url 调用方必须五实体转义（&<>"'，`.text().html()` 技巧不转义引号）+ URL 补 %27/%22（encodeURIComponent 不编码引号，单引号击穿选择器=死按钮）。
 - duo-dispatch lessons「简报内容与契约」新增 1 条：动态数据进框架 API 裸拼面的转义要求必须随条款写进简报——「tab 标题带 {动态字段}」类条款不提转义，实施忠实执行即把商户可控串送进裸拼面，验收判阻塞定责编排方（3 轮浏览器回归代价）；「组合形态推演」要覆盖「动态值 × 框架裸拼面」象限。
 - duo-dispatch lessons「环境与部署」新增 1 条：web-gate --base 传短号在 execFileSync 环境下解析失败（同 worktree 手动 git 却成功），一律传完整 SHA（rev-parse HEAD 取全串），短号失败换全串重跑即过。
