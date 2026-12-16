@@ -2,11 +2,17 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
-## 1.18.13（2026-12-14）
+## 1.18.15（2026-12-16）
+
+- duo-dispatch lessons 九条回灌（anti-fake-organic-cert 工单03/06/07 三票实测）：①PHP use 导入与类声明同名 fatal——新建控制器 use 本票模型类一律 `as` 别名；②index 模块新控制器 `merchantRoutePerm` 映射是必挂载点；③挂载/还原清单按 git diff 全量机械生成（补 03 r3 编排方冒烟只挂修复文件致 403 假失败的反例）；④FastAdmin 筛选表单 selectpage 需显式初始化；⑤admin 菜单有 Redis 缓存键 `snsxny_cache___menu__`，菜单 SQL 后须 DEL；⑥新控制器权限「双挂载」同票完成（merchantRoutePerm + PERMS_ALL 白名单）；⑦TP5 think-template `{$var|func}` 无 isset 保护，注入变量必须逐个 assign；⑧控制器驼峰三口径一致（类名↔URL 下划线↔视图目录↔js 端点串）；⑨业务异常类零覆写 `think\Exception` final 方法（data 走构造直写 protected 属性）。duo-dispatch 1.5.9 → 1.5.10。
+- duo-review lessons 两条回灌（工单01/03 实例）：php-app 容器 CLI 探针三连坑（namespace 块式声明块外禁有代码、stub `Env::get` 须 parse_ini_file 读 .env、PDO `host=localhost` 走 unix socket 须显式容器名）；「在线取证放 round 2」让静态全绿掩护三个首跑即爆缺陷——真服务冒烟不隔轮（r1 交付即跑 php -l + 登录直达页 + 主链路 AJAX）。duo-review 1.5.10 → 1.5.11。
+- CHANGELOG 节序修正：1.18.13 节移至 1.18.14 之后（新节在上口径）。
 
 ## 1.18.14（2026-12-15）
 
 - duo-dispatch lessons 两条回灌（merchant-contract 工单12 验收实测）：演练脚本自调用清理段 `"$0"` 直调在无执行位 checkout（git 100644）下 permission denied 被吞 → 清理断言恒假 FAIL，对策 `bash "$0"` 不依赖执行位；闸门/冒烟 grep ERE pattern 的 `\$var` 被当行尾锚恒 0 命中，对策 `.` 通配或 `grep -F`。duo-dispatch 1.5.8 → 1.5.9。
+
+## 1.18.13（2026-12-14）
 
 - duo-review lessons「前端与视觉验证」新增 2 条（merchant-contract 工单11 三轮浏览器回归实证，2026-12-14）——①iframe 销毁后 `window.top` 活引用变 null（Chromium detach 行为），落点类顶层操作必须回调首行捕获引用：closetaps 先关自身 → iframe detach → 后续 `top.window.$()` 静默中断（异常被吞、pageerror=0），修 url 口径与顺序都白修，关自身按 contentWindow 身份定位、激活用菜单锚直接 click（Backend.api.addtabs 主路径对带 .active 的菜单 li 触发 dblclick 是 no-op）；②FastAdmin addtabs 裸拼面（title span 裸拼 + `a[url='{url}']` 属性选择器），首个动态 title/url 调用方必须五实体转义（&<>"'，`.text().html()` 技巧不转义引号）+ URL 补 %27/%22（encodeURIComponent 不编码引号，单引号击穿选择器=死按钮）。
 - duo-dispatch lessons「简报内容与契约」新增 1 条：动态数据进框架 API 裸拼面的转义要求必须随条款写进简报——「tab 标题带 {动态字段}」类条款不提转义，实施忠实执行即把商户可控串送进裸拼面，验收判阻塞定责编排方（3 轮浏览器回归代价）；「组合形态推演」要覆盖「动态值 × 框架裸拼面」象限。
