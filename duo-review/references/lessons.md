@@ -345,6 +345,8 @@
 
 - **启动器限流特征 grep 假阳性：codex 把启动器脚本/任务单回显进 log**（chat-im/21 F1 实例，2026-12-05）/ 启动器用 `grep -qE 'Too Many Requests|exceeded retry limit|usage limit' "$log"` 判限流，而 codex 会话中途把启动器脚本内容（含特征字面量本身）打印进了 stdout，特征串命中 → 实际成功的运行被判失败，幂等重试 3 次浪费三倍时长 / 特征匹配只扫 log 末尾 N 行（限流错误出现在退出前，`tail -20 | grep`），且启动器脚本写到 codex add-dir 授权范围之外的路径，杜绝内容回显自指；「进程退出 rc=0 + 摘要卡非空」优先于特征 grep。
 
+- **feature 级 tmp 资产在 `.scratch/<feature>/tmp/`，不是主仓根 `tmp/`**（anti-fake-organic-cert 工单05 r2 验收实例，2026-12-19）/ 前置侦查在主仓根 `tmp/` 找上轮闸门清单与双轴结论扑空（`ls tmp/05-*` 无匹配），差点误判「round 1 资产已被清」重建闸门规则清单——实际全套都在 `.scratch/anti-fake-organic-cert/tmp/`（gitignore 不入库但本机留存） / 两个 tmp 语义不同：`.scratch/<feature>/tmp/` 是票据过程资产区（闸门清单/双轴结论/在线脚本，跨会话留存），主仓根 `tmp/` 是编排方一次性脚本区（启动器/提取脚本）；找票据资产先 `ls .scratch/<feature>/tmp/` 再下「已丢」结论。
+
 ## 演练脚本与断言
 
 - **assess:auto-finish 复现「整命令崩溃/降级重试」的造态口径**（assess-auto-finish 工单07 验收实例）/ 考核全 state=3 时即使 --force 也「没有满足条件的考核」直接跳过，端到端打不到重算段 / 事务内三步造态：主表 `jx_assess SET state='1' WHERE ID=<考核ID>`（主键列是 ID 不是 R_assessID）、`jx_assessKPI SET state='1', endTime=过去时点`（过期判定用 KPI 子表 endTime）、再删目标子表行；Artisan::call 必须 try/catch 包住再 rollback——改前 TypeError 从 Artisan 冒泡会终止脚本导致 rollback 不执行库脏；rollback 后独立连接核对行数/状态恢复。
@@ -357,3 +359,6 @@
 - **多轮失败报错文案相同 ≠ 同根因，先手工复现排除法**（工单05 验收实例）/ 三轮脚本缺陷链的 1054「Unknown column 'normal' in 'field list'」报错文案完全相同（漏列→列值错位→变量拆解错位三案同文案），第 4 处根因（三元组拆解贪婪度）被文案掩护差点误归因 / MySQL 对 **VALUES 元组里的裸标识符**同样报「Unknown column … in 'field list'」——不只在列清单；连续同文案报错先取"最小同款 SQL 容器内直连手工执行"作对照（手工 affected=1 即证明 SQL 形态无误、问题在脚本变量层），别顺着文案猜。
 - **tests/lib/mysql_tcp.py 对 UPDATE/写语句超时，容器内直连是兜底通路**（merchant-contract 工单07 验收代修实例，2026-12-13）/ 同一脚本同参数 SELECT 稳定返回，UPDATE 两次 `MySQL TCP error: timed out`（最小文本协议客户端的写语句路径卡死，与库负载无关——docker stats mysql-db 0.30%）/ 写语句改 `docker exec mysql-db sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" -e "..."'`（容器 env 引用凭据不落输出；`2>&1 | grep -v Warning` 防口令随警告行回显——注意 mysql 容器变量名是 MYSQL_USER 不是 MYSQL_USERNAME，用错时 `-p"$MYSQL_USERNAME"` 展开空值会把口令值拼进报错回显）。
 - **「在线取证放 round 2」让三轮静态全绿掩护三个首跑即爆缺陷**（anti-fake-organic-cert 工单03 r2 实例，2026-12-16）/ r1 只做了双轴静态审查（闸门 PASS+两轴各 1 发现），真服务冒烟押后到 r2——结果 URL 驼峰三口径、create 分支参数没接线、final 方法覆写三处「静态全绿、运行必爆」缺陷全躲过 r1，多烧一轮派工 / 新控制器/新路由票的取证顺序固定：闸门 → 双轴（任务卡点名路由三口径与 Exception final 覆写）→ **真服务冒烟不隔轮**（r1 交付即跑 php -l + 登录直达页 + 一次主链路 AJAX），再裁决 reject；冒烟发现的缺陷与双轴发现合并同一份反馈，不拆轮次。
+- **FastAdmin api 模块 token 三通道：header `token:`、POST/GET param、cookie 均可鉴权**（anti-fake-organic-cert 工单04 探针实证，2026-12-16）/ Api 基类 `server('HTTP_TOKEN', request('token', cookie))`——header 与 param 两通路的落库 uid 一致（探针 log_uid=265 双形态实证），`curl -H "token: $T"` 头名大小写不敏感 / 演练脚本任选其一，但 token 必须取自真实登录响应的 `data.userinfo.token`；另：api User 控制器无 index action，`/api/wanlshop/user/index` 四种传法全 HTML 错误页，不是有效鉴权探针——探针选 noNeedLogin 之外确有实现的目标端点或直接查落库。
+
+- **容错类验收的负例集必须覆盖「驱动字段本身非法」，不只是字段缺失**（anti-fake-organic-cert 工单05 round 1，2026-12-17，编排方自认）/ 简报容错条款「result 非三态枚举值/缺省 → 故障态」与「字段缺失不白屏」两个子句，在线取证 mock 负例只造了字段缺失变体（goods/verify_time 缺失），没造 result 本身非法/缺失的负例——实施缺陷恰在该子句（showFault('') 空串致故障卡 v-if 不渲染 → 白屏），双轴审查代码级抓到、实跑漏测，取证指令缺口在编排方 / 生成容错负例集时按简报容错条款**逐子句**映射：每个「X → Y」子句至少一个触发该子句的负例（驱动字段非法、键缺失、空串、0/null 各一），mock 清单写进取证指令并要求回执逐子句对账。
