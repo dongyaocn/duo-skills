@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.17（2026-12-19）
+
+- duo-review lessons 两条回灌（hr-ai-assistant 工单06 验收实测）：①冒烟 override 的环境修补必须在合入前回写主 compose——override 里多出的每一项（extra_hosts/环境变量/端口）逐项判断主 compose 是否也需要，合入 auth 后恢复主栈才暴露 host.docker.internal 不解析、登录必挂；主栈恢复后按合入后代码做一次真链路冒烟把关。②冒烟/在线取证截图当场落 `.scratch/<feature>/tmp/<NN>-verify/` 票据过程资产区，不落会话临时目录——12-17 冒烟截图存 `duo-assets/screens/` 跨会话即失，④ 只能整套重取证。duo-review 1.5.12 → 1.5.13。
+
 ## 1.18.16（2026-12-19）
 
 - duo-dispatch lessons 四条回灌（anti-fake-organic-cert 工单04/05 实测）：①盲写脚本登录取 token 前必须实证响应形状（FastAdmin 实际是 `data.userinfo.token`，pyget 缺失键返回 `"ERR"` 串穿透守卫）；②脚本 pre-run 清理不得复用带 EXIT-trap 副作用的 cleanup（`rm -rf $TMPDIR` 开跑即删临时目录）；③简报容错条款的取证映射逐子句列负例，驱动字段非法单列（05 round 1 实证缺口）；④报告改动清单「只改 X 与 Y」是概括措辞不是清单，三源核对以 `git diff --name-only` 为准（05 r2 报告首句 2 文件 vs diff 3 文件）。duo-dispatch 1.5.10 → 1.5.11。

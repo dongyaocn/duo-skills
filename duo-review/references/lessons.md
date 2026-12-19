@@ -309,6 +309,8 @@
 
 - **FastAdmin 菜单父不能挂 ismenu=0 的权限根，子菜单成孤儿被树丢弃**（merchant-contract 工单07 验收发现·01 票事故，2026-12-13）/ 菜单 SQL 取 `name='wanlshop'` 根节点（rule 85「B2B2C商城」，pid=0 且 **ismenu=0**）作父，两条 ismenu=1 子菜单入库后在左侧栏不可见——FastAdmin 菜单树只渲染 ismenu=1 节点及其可见父链，「根组存在」≠「可作菜单父」；菜单缓存在 Redis 键 `snsxny_cache___menu__`（3600s），只清 runtime 无效 / 建菜单 SQL 前 `SELECT id,pid,name,ismenu FROM fa_auth_rule WHERE name LIKE '<域>%'` 核结构——v_pid 锚「同域既有 ismenu=1 顶级菜单的 pid」（取不到兜底 0 顶级，兜底语义一致），入库后浏览器实测菜单可达并清对应 Redis 缓存键再取证；上票留档类风险条目（如「根组缺失时落 pid=0」）要复查其未覆盖的变体形态。
 
+- **冒烟 override 的环境修补必须在合入前回写主 compose**（hr-ai-assistant 工单06 验收实例，2026-12-19）/ 编排方冒烟一直过的配置只在 override 文件里（extra_hosts `host.docker.internal→host-gateway`），主 compose 缺同款——合入前的主栈从未真连库，缺口被掩盖，合入 auth 后恢复主栈即登录必挂（容器解析不了 host.docker.internal）/ 合入前 diff「本轮冒烟 override vs 主 compose」：override 多出的每一项（extra_hosts/环境变量/端口）逐项判断主 compose 是否也需要，需要则随验收提交回写；主栈恢复后按合入后代码做一次真链路冒烟（本次 8080→nginx→api→mysql 401 文案逐字即把关）。
+
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。
@@ -346,6 +348,8 @@
 - **启动器限流特征 grep 假阳性：codex 把启动器脚本/任务单回显进 log**（chat-im/21 F1 实例，2026-12-05）/ 启动器用 `grep -qE 'Too Many Requests|exceeded retry limit|usage limit' "$log"` 判限流，而 codex 会话中途把启动器脚本内容（含特征字面量本身）打印进了 stdout，特征串命中 → 实际成功的运行被判失败，幂等重试 3 次浪费三倍时长 / 特征匹配只扫 log 末尾 N 行（限流错误出现在退出前，`tail -20 | grep`），且启动器脚本写到 codex add-dir 授权范围之外的路径，杜绝内容回显自指；「进程退出 rc=0 + 摘要卡非空」优先于特征 grep。
 
 - **feature 级 tmp 资产在 `.scratch/<feature>/tmp/`，不是主仓根 `tmp/`**（anti-fake-organic-cert 工单05 r2 验收实例，2026-12-19）/ 前置侦查在主仓根 `tmp/` 找上轮闸门清单与双轴结论扑空（`ls tmp/05-*` 无匹配），差点误判「round 1 资产已被清」重建闸门规则清单——实际全套都在 `.scratch/anti-fake-organic-cert/tmp/`（gitignore 不入库但本机留存） / 两个 tmp 语义不同：`.scratch/<feature>/tmp/` 是票据过程资产区（闸门清单/双轴结论/在线脚本，跨会话留存），主仓根 `tmp/` 是编排方一次性脚本区（启动器/提取脚本）；找票据资产先 `ls .scratch/<feature>/tmp/` 再下「已丢」结论。
+
+- **冒烟/在线取证截图当场落票据 tmp 区，不落会话临时目录**（hr-ai-assistant 工单06 验收实例，2026-12-19）/ 12-17 冒烟截图存 `duo-assets/screens/`（会话期临时路径且未跟踪），12-19 验收时目录已消失，④ 视觉验证只能整套重取证（好在同票有代修需重走浏览器腿，未白费）/ 冒烟与在线取证截图直接写 `.scratch/<feature>/tmp/<NN>-verify/`（票据过程资产区，跨会话留存），验收终态才筛选归档 `reports/images/`；/tmp、桌面、ad-hoc 目录不放唯一副本。
 
 ## 演练脚本与断言
 
