@@ -103,6 +103,9 @@
 
 - **动态数据进框架 API 裸拼面的转义要求必须随条款写进简报**（merchant-contract 工单11 实例，3 轮浏览器回归代价，2026-12-14）/ 简报写「tab 标题带 {动态字段}」「URL 带动态参数」时未提转义要求，实施方忠实执行=把商户可控串送进框架裸拼面（addtabs title span 拼接 + 属性选择器），验收双轴判阻塞、定责编排方简报缺陷，走代修+回写不走 reject / 简报凡出现动态值进框架 API、HTML 拼接或属性选择器的条款，同步写死转义口径（全实体含引号、URL 补 %27/%22）与 iframe 销毁时序坑（先关自身再操作顶层会让 `window.top` 变 null，须回调首行捕获引用）；「组合形态推演」条要覆盖「动态值 × 框架裸拼面」这个象限
 
+- **提交信息语言必须写进简报 DoD**（annual-performance-ranking 工单01 实例，2026-12-20）/ codex 按自身惯例产出四条英文 conventional commits，项目规范（CLAUDE.md）要求中文提交信息；分支禁 rebase/amend 导致验收期无法就地修，只能留档 + 经验回灌 / 简报 DoD 固定一句「实施提交信息一律用中文（conventional commits 类型前缀保留英文），先读仓库根 CLAUDE.md 与 .duo-context.md 的提交约定」；发现英文提交且禁改历史时，两害相权保留 ff 合入、登记留档并回灌，不 squash（squash 违反 ff-only 铁律）。
+- **静态闸门脚本对纯后端票的适配声明**（annual-performance-ranking 工单01 实例，2026-12-20）/ web-gate.mjs 要求 worktree 根有 package.json，纯后端 PHP/Laravel 票直接 exit 2 用法错误，验收方只能人工等效 / 简报环境教训节预先声明「本票闸门形态」：纯后端票写明闸门降级为人工等效（git diff --check + 禁词 grep）并把等效命令写进 DoD 自审节；有条件时给 web-gate.mjs 加 `--backend` 模式（跳过组件来源与 package.json 检查，只跑规则与卫生）。
+
 ## 验收方代跑命令块
 
 - **跨库票验证通路写成可复制命令块**：stash 保护清单（脏文件逐一列名）→ detach 分支头 → 执行迁移 → 跑演练 → 切回 → stash pop，一段 bash 让验收方零思考代跑。
