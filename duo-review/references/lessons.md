@@ -368,3 +368,6 @@
 - **FastAdmin api 模块 token 三通道：header `token:`、POST/GET param、cookie 均可鉴权**（anti-fake-organic-cert 工单04 探针实证，2026-12-16）/ Api 基类 `server('HTTP_TOKEN', request('token', cookie))`——header 与 param 两通路的落库 uid 一致（探针 log_uid=265 双形态实证），`curl -H "token: $T"` 头名大小写不敏感 / 演练脚本任选其一，但 token 必须取自真实登录响应的 `data.userinfo.token`；另：api User 控制器无 index action，`/api/wanlshop/user/index` 四种传法全 HTML 错误页，不是有效鉴权探针——探针选 noNeedLogin 之外确有实现的目标端点或直接查落库。
 
 - **容错类验收的负例集必须覆盖「驱动字段本身非法」，不只是字段缺失**（anti-fake-organic-cert 工单05 round 1，2026-12-17，编排方自认）/ 简报容错条款「result 非三态枚举值/缺省 → 故障态」与「字段缺失不白屏」两个子句，在线取证 mock 负例只造了字段缺失变体（goods/verify_time 缺失），没造 result 本身非法/缺失的负例——实施缺陷恰在该子句（showFault('') 空串致故障卡 v-if 不渲染 → 白屏），双轴审查代码级抓到、实跑漏测，取证指令缺口在编排方 / 生成容错负例集时按简报容错条款**逐子句**映射：每个「X → Y」子句至少一个触发该子句的负例（驱动字段非法、键缺失、空串、0/null 各一），mock 清单写进取证指令并要求回执逐子句对账。
+
+- **验收期禁止在实施 worktree 跑带 `--fix` 的全仓 lint**（hsd 工单03 验收事故，2026-12-21）/ 编排方复跑 `npm run lint:eslint`（脚本含 --cache --fix）把 58 个白名单外文件风格化污染，叠加索引污染导致验收代修提交误删实施文件、产生恢复链提交噪音 / 验收期 lint 只跑改动文件且不带 --fix（`npx eslint <改动文件>`）；vue-tsc --noEmit 安全可全量；node_modules 用软链主检出并在清场时删除
+- **同接口「先占位票、后填充票」的先验票必须断言接口响应键，不能只断言页面渲染**（hsd 工单05→06 实例，2026-12-21）/ 05 交付的 quadrants 接口 members 缺 avg_score/avg_wage 两键，验收期四页签还是占位没渲染到该字段所以漏检；06 填充时实施方被迫前端递归翻页全量拉取 join 补数，踩分页红线被打回 / 先验票的验收映射里加一条「响应键与冻结契约逐键核对」（grep Util/Service return 数组），填充票简报把实键清单写死并在闸门规则里查关键键落点

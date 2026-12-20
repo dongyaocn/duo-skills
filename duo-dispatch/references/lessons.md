@@ -224,3 +224,6 @@
 - **简报容错条款的取证映射逐子句列负例，驱动字段非法单列**（anti-fake-organic-cert 工单05 round 1，2026-12-17）/ 简报写「result 非枚举/缺省 → 故障态；字段缺失不白屏」，验收取证按「字段缺失」造负例却漏了「驱动字段本身非法」——实施方在「非枚举 → showFault('') → 空串门控不渲染」上翻车，双轴代码级抓到、实跑零负例可证 / 简报验收映射凡含容错条款，把每个「X → Y」子句拆成独立负例条目（X 非法 / X 缺失 / 键缺失 / 空串 / 0/null 各一）写进取证清单，验收 mock 按清单逐条造并回执对账。
 
 - **报告改动清单「只改 X 与 Y」是概括措辞不是清单，三源核对以 `git diff --name-only` 为准**（anti-fake-organic-cert 工单05 r2 实例，2026-12-19）/ 报告首句「本轮只改 result.vue 与本报告」而实际 diff 3 文件（还有 index.vue 末行换行还原）——同段随后已申报该改动、无隐瞒，Spec 轴审出 1 组「主张矛盾」险些按「报告与 diff 矛盾」打回 / 简报报告规范固定一句：改动清单小节逐文件列 `git diff <上轮头>..<本轮头> --name-status` 输出，「只改/仅改」概括句不作为清单；编排方裁决遇到此类口径差先看同段是否完整申报——已申报为措辞留档、未申报才按矛盾处理。
+
+- **codex 交付后实施 worktree「索引被倒转至基线」（MM 态）**（hsd annual-performance-ranking 工单 03/04/06 三票连复现，2026-12-21）/ 白名单文件暂存区=基线版本、工作区=交付版本——直接 rebase/commit 会把倒转暂存进提交（03 曾因此产生误删实施文件的恢复链提交）/ 完成检测三源核对后、任何 git 写操作前先 `git status --short | grep -v "^??"`；见 MM 即 `git restore --staged <白名单文件>` 解除（内容无损，交付都在提交里，commit-range diff 为权威）。根因疑似 codex 收尾步骤对索引做 reset，未深究
+- **老系统仓的 php -l 用 php72 容器**（hsd 工单 06 后端代修实例，2026-12-21）/ xinhuoyihao 只挂载在 php72 服务，php82 无此挂载——照 CLAUDE.md artisan 口径用 php82 会 Could not open input file / 代跑命令写 `exec -T -u www-data php72 php -l /var/www/xinhuoyihao/<文件>`；Laravel（xinhuo-boot）仍用 php82
