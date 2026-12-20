@@ -106,6 +106,9 @@
 - **提交信息语言必须写进简报 DoD**（annual-performance-ranking 工单01 实例，2026-12-20）/ codex 按自身惯例产出四条英文 conventional commits，项目规范（CLAUDE.md）要求中文提交信息；分支禁 rebase/amend 导致验收期无法就地修，只能留档 + 经验回灌 / 简报 DoD 固定一句「实施提交信息一律用中文（conventional commits 类型前缀保留英文），先读仓库根 CLAUDE.md 与 .duo-context.md 的提交约定」；发现英文提交且禁改历史时，两害相权保留 ff 合入、登记留档并回灌，不 squash（squash 违反 ff-only 铁律）。
 - **静态闸门脚本对纯后端票的适配声明**（annual-performance-ranking 工单01 实例，2026-12-20）/ web-gate.mjs 要求 worktree 根有 package.json，纯后端 PHP/Laravel 票直接 exit 2 用法错误，验收方只能人工等效 / 简报环境教训节预先声明「本票闸门形态」：纯后端票写明闸门降级为人工等效（git diff --check + 禁词 grep）并把等效命令写进 DoD 自审节；有条件时给 web-gate.mjs 加 `--backend` 模式（跳过组件来源与 package.json 检查，只跑规则与卫生）。
 
+
+- **简报转写 spec 的口径与字面引用必须回源逐字对照，不得凭印象或页签名转写**（annual-performance-ranking 工单02/05 三处实例，2026-12-20）/ ①简报把 spec「staffInfo 在职」收窄为「现存行即在职」未核 staffInfo.workState 字段（实证存在且默认「在职」，西禹离职 43 人，不过滤则应考/缺考/覆盖率全被污染）；②简报第 4 节 sheet 名表用页面页签名（绩效走势分析/绩效薪酬匹配）而 spec E 是「月度趋势分析/绩效-薪酬四象限」，实施忠实简报即偏离冻结契约；③两票的简报缺陷都靠验收期才发现，走验收代修闭环（不计 Rejects）/ 简报里每个口径词、每个名称字面（sheet 名/列头/文案）逐个回 spec 原文对照，引用处直接贴 spec 行号；「业务域字段口径」类（在职/离职/状态）先 DESC 实证再写；发现简报缺陷后在简报原处订正并注明，同 feature 后续票（复用同一口径的导出/页面票）派工前重读订正记录。
+- **PHP/Laravel 继承链新增同名常量必须核父类可见性（php -l 不报、类加载即致命）**（工单02 round 1 实例，2026-12-20）/ 实施在新 Controller 声明 `private const PAGE_SIZE = 20`，父类 ApiController 已有隐式 public `const PAGE_SIZE = 15`，子类可见性弱于父类 → 类加载即 Fatal，7 个接口全部 200+「服务器维护中」，php -l 与 lint 全绿无法发现，真服务冒烟才暴露 / 简报环境教训节加一句「ApiController 及各基类已有 PAGE_SIZE 等常量，子类新增同名常量必须 public（或不加修饰符）或改名，交付前 grep 父类同名常量核对可见性」；纯后端票的「待代跑清单」必须含一次真服务可达性冒烟（任一新接口返回含业务数据）。
 ## 验收方代跑命令块
 
 - **跨库票验证通路写成可复制命令块**：stash 保护清单（脏文件逐一列名）→ detach 分支头 → 执行迁移 → 跑演练 → 切回 → stash pop，一段 bash 让验收方零思考代跑。
