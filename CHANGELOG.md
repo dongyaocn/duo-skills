@@ -6,6 +6,10 @@ skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按�
 
 - duo-review 1.5.14：lessons「审查与判读」新增——验收反馈清单「其余 N 个已一致」类排除性断言必须逐项实证后才能写（工单05 审查卡漏列 sheet4 致重派后仍漏、多耗一轮）；发现漏报时代修补漏+归档定责验收侧，不计 Rejects
 - duo-dispatch 1.5.12：lessons「简报内容与契约」新增两条——①简报转写 spec 口径与字面（sheet 名/在职口径类）必须回源逐字对照，业务域字段先 DESC 实证（工单02/05 三处简报缺陷均验收期才发现）；②PHP 继承链新增同名常量必须核父类可见性（子类 private 弱化父类 public 即类加载 Fatal，php -l 不报，真服务冒烟才暴露）
+## 1.18.18（2026-12-21）
+
+- duo-review lessons 一条回灌（hr-ai-assistant 工单04 实测）：纯算法票的实施方测试全绿≠边界正确——真实语料恰好全落在安全区间时 pytest 假绿，chunker 对 451~500 字原子段落必产超限块；验收先自造对抗输入集（边界值/超长单元素/混合长度）跑红例再裁决，修复轮做同例红→绿闭环并固化回归用例。duo-review 1.5.13 → 1.5.14。
+
 ## 1.18.17（2026-12-19）
 
 - duo-review lessons 两条回灌（hr-ai-assistant 工单06 验收实测）：①冒烟 override 的环境修补必须在合入前回写主 compose——override 里多出的每一项（extra_hosts/环境变量/端口）逐项判断主 compose 是否也需要，合入 auth 后恢复主栈才暴露 host.docker.internal 不解析、登录必挂；主栈恢复后按合入后代码做一次真链路冒烟把关。②冒烟/在线取证截图当场落 `.scratch/<feature>/tmp/<NN>-verify/` 票据过程资产区，不落会话临时目录——12-17 冒烟截图存 `duo-assets/screens/` 跨会话即失，④ 只能整套重取证。duo-review 1.5.12 → 1.5.13。
