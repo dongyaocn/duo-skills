@@ -230,3 +230,8 @@
 
 - **codex 交付后实施 worktree「索引被倒转至基线」（MM 态）**（hsd annual-performance-ranking 工单 03/04/06 三票连复现，2026-12-21）/ 白名单文件暂存区=基线版本、工作区=交付版本——直接 rebase/commit 会把倒转暂存进提交（03 曾因此产生误删实施文件的恢复链提交）/ 完成检测三源核对后、任何 git 写操作前先 `git status --short | grep -v "^??"`；见 MM 即 `git restore --staged <白名单文件>` 解除（内容无损，交付都在提交里，commit-range diff 为权威）。根因疑似 codex 收尾步骤对索引做 reset，未深究
 - **老系统仓的 php -l 用 php72 容器**（hsd 工单 06 后端代修实例，2026-12-21）/ xinhuoyihao 只挂载在 php72 服务，php82 无此挂载——照 CLAUDE.md artisan 口径用 php82 会 Could not open input file / 代跑命令写 `exec -T -u www-data php72 php -l /var/www/xinhuoyihao/<文件>`；Laravel（xinhuo-boot）仍用 php82
+
+- **闸门 shim 文件本身也要派工前实测**（home-dashboard 工单15 派工实例，2026-12-23）/ 上票实施方在 /tmp 留下的 `web-gate-package-shim.cjs` 是空文件（只 `module.exports={}`，existsSync 从未被劫持），简报照抄「NODE_OPTIONS --require shim」形态，干跑命令直接 exit 2 用法错误才暴露——「已存在」不等于「能用」/ 干跑时除验证命令退出码外，核对 shim 真实劫持行为（对 `<cwd>/package.json` 返回 true、其余透传）；shim 缺失或空转时重写为真实劫持实现再干跑一次（exit 0/1 均算通，2=环境错误），简报保持「禁止在仓内创建 package.json」红线。
+
+- **多参数函数改造票的简报加「新参数贯通调用链」硬要求**（home-dashboard 工单17 round1 实例，2026-12-23）/ 给既有私有函数新增过滤维度时，实施方在函数体里用了新参数 `$staffID` 却没改函数签名、调用方也没传——PHP 未定义变量静默绑 null，子查询 `assess_staffId IS NULL` 恒空，php -l 与静态检查全绿，员工结构卡在该维度下永久空数据 / 涉及「给既有函数加参数」的工单，简报实施契约逐条写死「签名形参 + 函数体引用 + 全部调用点实参」三处贯通，验收双轴把「新参数是否在签名与调用链两端出现」列为必核点。
+- **闸门 shim 等会话级工具落主仓 tmp/ 不放 /tmp**（工单16 派工实例，同日）/ 写在简报命令块里的 `/tmp/web-gate-package-shim.cjs` 被系统定期清理，实施方按命令裸跑即 MODULE_NOT_FOUND / shim、探针等会话级工具持久化到 `.scratch/<feature>/tmp/` 并用绝对路径引用（同时消除「实施方重新发明 shim」的分叉面）；简报里不再出现 /tmp 路径的工具依赖。

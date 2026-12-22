@@ -374,3 +374,9 @@
 
 - **验收期禁止在实施 worktree 跑带 `--fix` 的全仓 lint**（hsd 工单03 验收事故，2026-12-21）/ 编排方复跑 `npm run lint:eslint`（脚本含 --cache --fix）把 58 个白名单外文件风格化污染，叠加索引污染导致验收代修提交误删实施文件、产生恢复链提交噪音 / 验收期 lint 只跑改动文件且不带 --fix（`npx eslint <改动文件>`）；vue-tsc --noEmit 安全可全量；node_modules 用软链主检出并在清场时删除
 - **同接口「先占位票、后填充票」的先验票必须断言接口响应键，不能只断言页面渲染**（hsd 工单05→06 实例，2026-12-21）/ 05 交付的 quadrants 接口 members 缺 avg_score/avg_wage 两键，验收期四页签还是占位没渲染到该字段所以漏检；06 填充时实施方被迫前端递归翻页全量拉取 join 补数，踩分页红线被打回 / 先验票的验收映射里加一条「响应键与冻结契约逐键核对」（grep Util/Service return 数组），填充票简报把实键清单写死并在闸门规则里查关键键落点
+
+- **playwright 网络断言先 decodeURIComponent 再匹配**（home-dashboard 工单15 验收实例，2026-12-23）/ jQuery `$.ajax` 的 POST body 与 GET query 都是 URL 编码形态（`%22ranges%22%3A%22%7B…`），监听回调拿 `postData()` 原文用字面 JSON 正则匹配恒 0 命中——dim 重查与 v4 depart_ids 传参实际已实现却被断言为 0，差点误判实施缺陷打回 / 断言前先 `decodeURIComponent(url)` 与 `decodeURIComponent(postData||'')` 再做形态匹配；「断言 0 命中」先怀疑编码再怀疑实现，换解码探针复跑一次再定性。
+- **实拍实施分支用主检出游离 HEAD，不用 checkout 分支**（同日实例）/ 实施分支被 worktree 占用时主检出 `git checkout <分支>` 直接被拒（"already used by worktree"），且 v3/v4 本地域名容器挂载的是主检出版本库——worktree 里的交付代码容器与浏览器根本看不见，首轮探针拍到的是旧形态 / `git checkout --detach <实施提交>` 游离 HEAD 检出同内容实拍（不动分支、不碰 worktree 现场），拍完 `git checkout develop` 切回；探针首拍先核对页面形态与提交对应（卡名/新元素存在性），防止拍到基线旧形态当成交付。
+- **验收 node 脚本落 tests/ 且后缀 .cjs**（同日）/ 主仓 package.json `type:module` 下 `.js` 一律按 ESM 解析，`require` 直接 ReferenceError 起不来 / playwright 验收脚本命名 `tests/xxx.cjs`；浏览器二进制版本不匹配时 `chromium.launch({ executablePath })` 指向 `~/.cache/ms-playwright/chromium_headless_shell-*/` 下已有版本。
+
+- **playwright 断言里 Node 侧变量不进 page.evaluate**（home-dashboard 工单18 验收实例，2026-12-23）/ 网络监听计数器（`v4reqs.length`）写在 `page.evaluate` 回调里引用——evaluate 在浏览器上下文执行，Node 闭包变量不可见，直接 ReferenceError 中止取证 / evaluate 回调只摸 DOM/window；Node 侧状态（请求计数、时间戳）在回调外读取后作为常量传入或事后拼接。
