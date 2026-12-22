@@ -186,6 +186,7 @@
 
 ## 前端与视觉验证
 
+- **本地测试域名挂载主检出时，worktree 交付的 UI 票在线取证只能合并后进行**（hsd 首页改版工单05 实例，2026-12-22）/ v3 本地域名 docker 挂载主检出目录，实施 worktree 的改动合并前在线不可见，而验收④要求真浏览器渲染取证——时序矛盾，先实拍后合并不可行 / 验收时序改为：静态双轴全过后先 `merge --ff-only` 合入 develop → 本地域名实拍逐项取证 → 全过再置 done 归档（实拍 FAIL 时实施分支仍可追加修复提交再次 ff，不产生 merge commit；打回路径不受影响）；简报「验收方在线取证」节写明该时序
 - **FastAdmin/Layer 弹层容器别用 .hidden class 隐藏——bootstrap `!important` 压过 layer 的 inline show**（merchant-contract 工单07 验收实例，2026-12-13）/ 录入弹层容器 `<div class="hidden">` 页面载入即渲染 + `Layer.open(type:1)` 打开后表单不可见：bootstrap 3 `.hidden{display:none!important}` 优先级压过 layer.js 的 inline display 恢复，弹层壳在、内容空白，编号已回填进不可见输入框——node --check/静态闸门/双轴审查全过，只有真浏览器 isVisible() 断言暴露 / 隐藏弹层容器一律 inline `style="display:none"`（layer 的 inline show 同层可覆盖），不用 .hidden/.hide 等 bootstrap 显隐 class；弹层类交付的视觉取证必须真实点击打开并断言关键内容 isVisible()。
 
 - **视觉验证是全量步骤不是取样**（Vue/前端向，工单03 exam_web 实例）/ 只走列表页、预览页"点不进去"就绕过 → round 1 漏检 preview 整页空白，round 2 才暴露多打一轮 / 每条新路由必须导航 + 每个入口按钮真实点击 + URL 断言；reject 判据已齐也不得提前收口；未走到的页面清单显式列在反馈里。

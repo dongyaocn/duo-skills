@@ -2,6 +2,11 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.20（2026-12-22）
+
+- duo-dispatch 1.5.13：lessons「简报内容与契约」新增——简报闸门/自检命令块必须派工前干跑验证，非 Node 仓（老系统 HTML）预置 NODE_OPTIONS preload shim 形态过 web-gate package.json 前置检查（工单05 r1 实例：裸命令 exit 2，实施方自寻 shim、验收方亲核+独立复跑才采信）
+- duo-review 1.5.15：lessons「前端与视觉验证」新增——本地测试域名 docker 挂载主检出时，worktree 交付的 UI 票在线取证只能合并后进行；验收时序=静态双轴全过→ff 合入→本地域名实拍→全过置 done（工单05 实例：v3 挂载主检出，先拍后合不可行）
+
 ## 1.18.18（2026-12-20）
 
 - duo-review 1.5.14：lessons「审查与判读」新增——验收反馈清单「其余 N 个已一致」类排除性断言必须逐项实证后才能写（工单05 审查卡漏列 sheet4 致重派后仍漏、多耗一轮）；发现漏报时代修补漏+归档定责验收侧，不计 Rejects
