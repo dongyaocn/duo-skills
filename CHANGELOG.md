@@ -2,6 +2,10 @@
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
+## 1.18.21（2026-12-22）
+
+- duo-dispatch 1.5.14：lessons 两条新增——①「实施方与 Codex 沙箱」：子模块仓 worktree 的 --add-dir 元数据路径别照模板给（gitdir 实际在 主仓/.git/modules/<子模块名>/worktrees/，给不存在的 主仓/.git/worktrees/<名> 会 bwrap bind mount 失败、沙箱降级 .git 全只读；启动前 cat worktree/.git 取真实 gitdir，启动核验加 Failed to write/Can't bind mount 计数=0）；②「简报内容与契约」：角色/scope 翻转类改造简报必须列全受 scope 值影响的下游分支清单（工单06 r1 实例：集团 HR 翻 general 后五块「general=全库无过滤」既有模式致跨集团数据暴露，"其余块不受影响"全称断言须有逐分支核实记录）
+
 ## 1.18.20（2026-12-22）
 
 - duo-dispatch 1.5.13：lessons「简报内容与契约」新增——简报闸门/自检命令块必须派工前干跑验证，非 Node 仓（老系统 HTML）预置 NODE_OPTIONS preload shim 形态过 web-gate package.json 前置检查（工单05 r1 实例：裸命令 exit 2，实施方自寻 shim、验收方亲核+独立复跑才采信）
