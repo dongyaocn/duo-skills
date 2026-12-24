@@ -316,6 +316,8 @@
 
 - **冒烟 override 的环境修补必须在合入前回写主 compose**（hr-ai-assistant 工单06 验收实例，2026-12-19）/ 编排方冒烟一直过的配置只在 override 文件里（extra_hosts `host.docker.internal→host-gateway`），主 compose 缺同款——合入前的主栈从未真连库，缺口被掩盖，合入 auth 后恢复主栈即登录必挂（容器解析不了 host.docker.internal）/ 合入前 diff「本轮冒烟 override vs 主 compose」：override 多出的每一项（extra_hosts/环境变量/端口）逐项判断主 compose 是否也需要，需要则随验收提交回写；主栈恢复后按合入后代码做一次真链路冒烟（本次 8080→nginx→api→mysql 401 文案逐字即把关）。
 
+- **镜像内路径深度与宿主布局不同：import 期 `Path.parents[N]` 会 IndexError，申报「可启动」必须容器实跑**（hr-ai-assistant 工单07 合并后事故，2026-12-23）/ `queries.py` 模块导入期 `parents[4]` 找 config——宿主仓布局（仓根/apps/api/app/employee/）深度合法、pytest 与 TestClient 冒烟全绿；容器布局（/app/app/employee/）parents 只有 3 级，首次重建主栈 api 启动即崩 / 这类「找仓根」的路径一律逐级向上搜索 + is_file 守卫（找不到落兜底走受控降级）；报告偏离节申报「默认形态仍可启动」类结论时，验收侧要求容器实跑一次 startup 证据，宿主 TestClient 不算数。
+
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。
@@ -380,3 +382,8 @@
 - **验收 node 脚本落 tests/ 且后缀 .cjs**（同日）/ 主仓 package.json `type:module` 下 `.js` 一律按 ESM 解析，`require` 直接 ReferenceError 起不来 / playwright 验收脚本命名 `tests/xxx.cjs`；浏览器二进制版本不匹配时 `chromium.launch({ executablePath })` 指向 `~/.cache/ms-playwright/chromium_headless_shell-*/` 下已有版本。
 
 - **playwright 断言里 Node 侧变量不进 page.evaluate**（home-dashboard 工单18 验收实例，2026-12-23）/ 网络监听计数器（`v4reqs.length`）写在 `page.evaluate` 回调里引用——evaluate 在浏览器上下文执行，Node 闭包变量不可见，直接 ReferenceError 中止取证 / evaluate 回调只摸 DOM/window；Node 侧状态（请求计数、时间戳）在回调外读取后作为常量传入或事后拼接。
+- **演练脚本断言层三坑一次性体检**（anti-fake-organic-cert 工单10 冒烟 r1/r4 实例，2026-12-23）/ ①`VAR=$(全局变量型函数 …)` 命令替换在子 shell 执行，函数内对全局断言变量的赋值随子 shell 消亡，父 shell 读到 unbound（set -u 下崩）或旧值——返回值型函数（内部 echo）与变量写入型函数（内部赋值）两种模式不可混用；②pyget/pykeys 的路径参数用 shell 变量拼接时 `[$st]` 展开成裸标识符 `[normal]` 进 Python eval 即 NameError→ERR（须写 `['$st']` 保住引号）；③期望值写死夹具初值不算派生增量（换新新码 +1 后 total 断言假败）——actual=初值+1 恰是「过滤生效」的正向证据 / 冒烟 FAIL 先回读断言实现再定性：实现侧零缺陷时 3 类全在脚本层，验收代修脚本（锚点换真实最大者、拼接补引号、期望改算式或改语义断言）不占回传轮次
+- **演练打本地域名时 worktree 新 action 404，且 TP5.0「先实例化控制器后校验 action」会让门禁 deny 掩盖 404**（anti-fake-organic-cert 工单10 冒烟 r2 实例，2026-12-23）/ 演练 API 挂载主仓 develop 代码，本票新 action 只在 worktree 分支——404「action 不存在」；但控制器 `_initialize` 的门禁 deny（开关=0）先于 action 校验执行，开关关着时同 URL 返回 200+deny 文案，探活「正常」假象 / 验收③实跑前先 `git diff --name-only <base>..<branch>` 机械生成挂载清单全量挂载到主检出（cp 后 sleep 等 opcache，跑完按清单逐文件还原：已存在 `git checkout -- <path>`、新增 rm，禁 `checkout -- .`）；探活探「新 action 真实业务响应」而非「非 404」，门禁态数据下 200+deny 不算可达证据；同族时序坑见「前端与视觉验证」hsd 工单05 条（UI 票合并后实拍）
+- **本地演练栈容器 WSL/docker 重启后 Exited(255) 不自启**（同票实例，2026-12-23）/ 会话中断恢复后 mysql-db/nginx-server/php-app 全 Exited(255)（restart 策略不覆盖宿主重启），子代理与脚本「container not running」/ 验收恢复现场第一步 `docker start <演练栈容器列表>` 后探活 API 再继续；残留检查在容器恢复后重跑（中断时的清理 trap 可能已跑完，零残留也要实测确认）
+- **codex exec「patch 文本不落盘」的零交付形态与续跑纠正**（anti-fake-organic-cert 工单11 r1 实例，2026-12-23）/ codex 退出码 0、last-message 非空，但内容是 apply_patch 文本而非完成自述——改动只在文本里，worktree 干净、零提交、报告未落盘（三源仅源 1 满足）/ 模型偶发把改动当文本输出而不调用文件写入工具 / 三源核对「分支 diff 非空」一票否决即拦住；续跑提示词三要素：点明上次输出是 patch 文本未落盘（git status 干净佐证）+「用你的文件写入工具（不要输出 patch 文本）」+「写后 grep 自查关键方法存在」——同 worktree 同分支一轮即纠正（r2 正常交付），不新建 worktree 不计 Rejects
+- **演练锚定断言的 JOIN 左表变量必须在码造数段实际造行；同一锚定变量的多个期望必须同一算式导出**（同工单冒烟 r3→r4 实例，2026-12-23）/ ①log 造数全挂 TREND_CODE 名下但码造数段从未造该码行——INSERT 成功 259 行、JOIN qrcode 全部不命中、锚定断言 0（176/240 差值恰为缺失变量行数即铁证）；②作者改环比期望 1233（隐含 prev=18）漏改同变量另一断言的 23——两处期望互斥，实跑只暴露其一 / 造数段与断言段的变量清单做一次 grep 对账（每个进 log 的 code 必须在 qrcode INSERT 里出现）；同一 DB 量（prev_total/total）被多处断言引用时期望值从同一算式注释导出，改锚定先 grep 全部引用点
