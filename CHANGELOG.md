@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.26（2026-12-25）
+
+- 补登记：anti-fake-organic-cert 工单10/11 八条 lessons 已随 1.18.25 提交（bc3bd97）入库，但该提交的 CHANGELOG 节与提交说明只覆盖同卷入的 hr-ai-assistant 工单07/08 两条，此处补账（lessons-only，lessons 正文已在 references，不动 SKILL.md 版本）。八条明细——duo-dispatch/references/lessons.md 三条：①TP5.0 后端票的简报环境教训必须含「一维关联数组 where」形态铁律（工单10 冒烟 r2 实测）；②给 writeMap/路由映射表形态前先核基类的 action 规范化（strtolower，同票双轴 NB-1 实例）；③时间窗口类冻结口径必须单一定义，跨接口同源断言按同一口径导出（工单11 双轴 NB-1 实例）。duo-review/references/lessons.md 五条：④演练脚本断言层三坑一次性体检（`VAR=$(全局函数)` 子 shell 赋值消亡等，工单10 冒烟 r1/r4 实例）；⑤演练打本地域名时 worktree 新 action 404，且 TP5.0「先实例化控制器后校验 action」会让门禁 deny 掩盖 404（工单10 冒烟 r2 实例）；⑥本地演练栈容器 WSL/docker 重启后 Exited(255) 不自启；⑦codex exec「patch 文本不落盘」的零交付形态与续跑纠正（工单11 r1 实例）；⑧演练锚定断言的 JOIN 左表变量必须在码造数段实际造行，同一锚定变量的多个期望必须同一算式导出（工单11 冒烟 r3→r4 实例）。
+
 ## 1.18.25（2026-12-24）
 
 - duo-dispatch lessons 一条回灌（hr-ai-assistant 工单08 r1 实测）：票面固定用例引用的种子数据派工前必须回源核对存在性——「市场部张伟」引用的部门在种子六部门中不存在，断言任何实现都不可能命中，缺口拖到验收冒烟才暴露，只能编排方补迁移适配（涟漪 6 用例返工）。duo-dispatch 1.5.15 → 1.5.16。
