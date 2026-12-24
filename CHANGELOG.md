@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.27（2026-12-25）
+
+- duo-review lessons 三条回灌（anti-fake-organic-cert 工单09 双轴/冒烟实测）：①界面票首屏数据源断链——页面路由与接口 URL 共用一个变量（reservedListUrl=index.html），接口演练 47/0 全绿拦不住 UI 恒空态，演练直打接口 ≠ UI 数据链路通，简报固定加「首屏请求 URL ↔ 契约接口 URL」对照行硬要求；②Vue toast 写入三件套缺一即静默——`Common.toast(vm)` 写 vm.toast/toastType 前提是 data 预声明 + 模板容器 + CSS 成链，写入点存在 ≠ 可渲染，审查四点成链 grep；③「不含」断言禁用正向 assert_contains——实现正确时必失败、泄漏时反而通过，负向写反向 helper（逗号定界防子串误判），连带信封键表勿混行级键、算式锚与 fixture 注释同源。duo-review 1.5.17 → 1.5.18。
+
 ## 1.18.26（2026-12-25）
 
 - 补登记：anti-fake-organic-cert 工单10/11 八条 lessons 已随 1.18.25 提交（bc3bd97）入库，但该提交的 CHANGELOG 节与提交说明只覆盖同卷入的 hr-ai-assistant 工单07/08 两条，此处补账（lessons-only，lessons 正文已在 references，不动 SKILL.md 版本）。八条明细——duo-dispatch/references/lessons.md 三条：①TP5.0 后端票的简报环境教训必须含「一维关联数组 where」形态铁律（工单10 冒烟 r2 实测）；②给 writeMap/路由映射表形态前先核基类的 action 规范化（strtolower，同票双轴 NB-1 实例）；③时间窗口类冻结口径必须单一定义，跨接口同源断言按同一口径导出（工单11 双轴 NB-1 实例）。duo-review/references/lessons.md 五条：④演练脚本断言层三坑一次性体检（`VAR=$(全局函数)` 子 shell 赋值消亡等，工单10 冒烟 r1/r4 实例）；⑤演练打本地域名时 worktree 新 action 404，且 TP5.0「先实例化控制器后校验 action」会让门禁 deny 掩盖 404（工单10 冒烟 r2 实例）；⑥本地演练栈容器 WSL/docker 重启后 Exited(255) 不自启；⑦codex exec「patch 文本不落盘」的零交付形态与续跑纠正（工单11 r1 实例）；⑧演练锚定断言的 JOIN 左表变量必须在码造数段实际造行，同一锚定变量的多个期望必须同一算式导出（工单11 冒烟 r3→r4 实例）。
