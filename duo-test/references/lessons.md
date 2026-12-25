@@ -78,3 +78,8 @@
 - 截图落进了主目录 / 没指定 `filePath` / 每次截图显式指定，落在证据目录内。
 - 模拟点击通过、真实操作失败 / 合成事件绕过了组件内部处理 / 输入用真实键盘事件；在途请求用页面内钩子控制时序，用完移除。
 - 复验时页面行为异常 / 上一轮留下的页面内钩子还在生效 / 收场清单里列「移除页面内钩子」，或直接重新加载页面。
+- 窗口被盖住时真实点击「没反应」/ 页面自报 `visibilityState=hidden` 时，调试协议发来的鼠标按下 / 松开到不了页面，只有移动事件能到 / 驱动在每次真实点击、截图前自检可见性，不可见先 `Page.bringToFront`，仍不可见以退出码 3 交回、由入口脚本提前台后重试（2026-12-25 ExamSystem recruit-pc-ui）。
+- `Page.bringToFront` 之后页面还是不可见 / 它只能切页签，提不动被别的窗口盖住的窗口 / 用 Windows 侧 `SetForegroundWindow`（`win-chrome.ps1 -Front`）（2026-12-25 ExamSystem recruit-pc-ui）。
+- 调试端口怎么都连不上，现象是连接超时而不是被拒绝 / 9222 被 Windows 上旧的端口转发规则占着，Chrome 抢不到就静默只监听 IPv6 回环 / 换端口（9334 起）；转发规则属系统配置，让用户定是否清理（2026-12-25 ExamSystem recruit-pc-ui）。
+- 经管道喂给驱动的步骤脚本返回 `null` / WSL 侧调起的 `cmd.exe` 继承了标准输入，把管道内容吃掉了 / Windows 侧程序一律接 `</dev/null`（2026-12-25 ExamSystem recruit-pc-ui）。
+- 登录脚本执行了、表单却是空的 / 生成器产出的是函数形态 `() => { … }`，直接当表达式求值只得到一个函数 / 经 `Runtime.evaluate` 执行时加括号调用；MCP 的 `evaluate_script` 会自己包调用，调试协议不会（2026-12-25 ExamSystem recruit-pc-ui）。

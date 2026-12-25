@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.28（2026-12-25）
+
+- duo-test 1.3.0 → 1.4.0：新增「页面验收用 Windows 侧的 Chrome」（用户 2026-12-25 定规：WSL 里起的浏览器窗口用户看不到，页面验收一律改用 Windows 侧的 Chrome）。新增 `scripts/win-chrome.ps1`（Windows 侧启动器：独立配置目录 + 调试端口，幂等，可提前台 / 结束）、`scripts/win-chrome.sh`（WSL 侧入口 `ensure / front / drive / stop`）、`scripts/win-chrome-cdp.mjs`（零依赖调试协议驱动：`evaluate / realClick / clickText / shot`，页面不可见时以退出码 3 交回）、`references/windows-chrome.md`（做法、坑、并行约定、与 chrome-devtools MCP 的关系）；SKILL.md 加对应一节，分工表 / 流程 / 铁律 / 经验索引同步；在线取证任务书模板补「浏览器」与「可见性」两条；lessons「浏览器走查」回灌 5 条（窗口被盖住时真实点击到不了页面、`Page.bringToFront` 提不动被盖住的窗口、9222 被旧端口转发规则占用、Windows 程序吃掉管道输入、登录脚本的函数形态）。三个脚本已在 Windows 宿主机上实测：起 / 复用 / 只读 / 登录 / 读菜单 / 截图 / 提前台 / 结束。README 技能表 duo-test 一行同步。
+
 ## 1.18.27（2026-12-25）
 
 - duo-review lessons 三条回灌（anti-fake-organic-cert 工单09 双轴/冒烟实测）：①界面票首屏数据源断链——页面路由与接口 URL 共用一个变量（reservedListUrl=index.html），接口演练 47/0 全绿拦不住 UI 恒空态，演练直打接口 ≠ UI 数据链路通，简报固定加「首屏请求 URL ↔ 契约接口 URL」对照行硬要求；②Vue toast 写入三件套缺一即静默——`Common.toast(vm)` 写 vm.toast/toastType 前提是 data 预声明 + 模板容器 + CSS 成链，写入点存在 ≠ 可渲染，审查四点成链 grep；③「不含」断言禁用正向 assert_contains——实现正确时必失败、泄漏时反而通过，负向写反向 helper（逗号定界防子串误判），连带信封键表勿混行级键、算式锚与 fixture 注释同源。duo-review 1.5.17 → 1.5.18。
