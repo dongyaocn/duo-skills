@@ -3,9 +3,13 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.29（2026-12-26）
+
+- **duo-manual 1.1.0 新增 skill**：系统使用手册工程——三篇章（管理后台/商家后台/用户端）× PC/手机端，真实操作截图 + 面向首次用户，分批产出到全功能覆盖。固化六条用户定规（BUG 立票/有头浏览器/菜单驱动带壳/面向首次用户/表单填完整选项解释/超视口滚动分段截）+ 照抄即用模板五件（cookie-login.sh AJAX 登录取 cookie、jar-to-json.mjs 注入、walk-shot.js 八种走查模式含 iframe 三层定位与日期组件 JS 设值、pdf-one.mjs+build-pdf.sh PDF 管道、manual.css 深浅色样式）+ lessons.md 四节经验（iframe 与组件/会话与凭据/造数与形态/BUG 立票）。源自 app.snsxny.com 全站手册工程实战（2026-12-25~26，防伪认证/合同管理两批产出验证）。
+
 ## 1.18.28（2026-12-25）
 
-- duo-test 1.3.0 → 1.4.0：新增「页面验收用 Windows 侧的 Chrome」（用户 2026-12-25 定规：WSL 里起的浏览器窗口用户看不到，页面验收一律改用 Windows 侧的 Chrome）。新增 `scripts/win-chrome.ps1`（Windows 侧启动器：独立配置目录 + 调试端口，幂等，可提前台 / 结束）、`scripts/win-chrome.sh`（WSL 侧入口 `ensure / front / drive / stop`）、`scripts/win-chrome-cdp.mjs`（零依赖调试协议驱动：`evaluate / realClick / clickText / shot`，页面不可见时以退出码 3 交回）、`references/windows-chrome.md`（做法、坑、并行约定、与 chrome-devtools MCP 的关系）；SKILL.md 加对应一节，分工表 / 流程 / 铁律 / 经验索引同步；在线取证任务书模板补「浏览器」与「可见性」两条；lessons「浏览器走查」回灌 5 条（窗口被盖住时真实点击到不了页面、`Page.bringToFront` 提不动被盖住的窗口、9222 被旧端口转发规则占用、Windows 程序吃掉管道输入、登录脚本的函数形态）。三个脚本已在 Windows 宿主机上实测：起 / 复用 / 只读 / 登录 / 读菜单 / 截图 / 提前台 / 结束。README 技能表 duo-test 一行同步。
+- duo-test 1.3.0 → 1.4.0：新增「页面验收用 Windows 侧的 Chrome」（用户 2026-12-25 定规：WSL 里起的浏览器窗口用户看不到，页面验收一律改用 Windows 侧的 Chrome）。新增 `scripts/win-chrome.ps1`（Windows 侧启动器：独立配置目录 + 调试端口，幂等，可提前台 / 结束）、`scripts/win-chrome.sh`（WSL 侧入口 `ensure / front / drive / stop`）、`scripts/win-chrome-cdp.mjs`（零依赖调试协议驱动：`evaluate / realClick / clickText / shot`，页面不可见时以退出码 3 交回）、`references/windows-chrome.md`（做法、坑、并行约定、与 chrome-devtools MCP 的关系）；SKILL.md 加对应一节，分工表 / 流程 / 铁律 / 经验索引同步；在线取证任务书模板补「浏览器」与「可见性」两条；lessons「浏览器走查」回灌 5 条（窗口被盖住时真实点击到不了页面、`Page.bringToFront` 提不动被盖住的窗口、9222 被旧端口转发规则占用、Windows 程序吃掉管道输入、登录脚本的函数形态）。三个脚本已在 Windows 宿主机上实测：起 / 复用 / 只读 / 登录 / 读菜单 / 截图 / 提前台 / 结束。README 技能表 duo-test 一行同步。 (feat(duo-manual): 1.1.0 新增手册工程skill——六条定规+五件模板+四节经验,实战验证)
 
 ## 1.18.27（2026-12-25）
 
