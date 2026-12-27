@@ -2,7 +2,7 @@
 name: duo-manual
 description: 系统使用手册工程——为 Web 系统（管理后台/商家后台/用户端）产出「真实操作截图 + 面向首次用户」的分篇章 HTML 使用手册与 PDF 汇总：功能清单盘点→总目录骨架→逐模块菜单驱动有头走查截图→写节→PDF。分批产出到全功能覆盖，发现的 BUG 当场立票。当用户要求做使用手册、操作文档、功能说明配截图、手册补章续做时使用。
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # 系统使用手册工程（duo-manual）
@@ -95,3 +95,4 @@ bash <skill>/scripts/cookie-login.sh http://<host> /index/login username <账号
 | 登录/cookie/有头环境 | 会话与凭据 |
 | 设计演示数据 | 造数与形态 |
 | 遇到疑似 BUG | BUG 立票 |
+| 走查 uni-app / SPA 手机端 | 手机端（uni-app H5 / SPA）走查 |

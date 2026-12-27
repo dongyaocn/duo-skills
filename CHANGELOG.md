@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.30（2026-12-27）
+
+- duo-manual 1.1.0 → 1.2.0：lessons 新增「手机端（uni-app H5 / SPA）走查」一节（4 条：dispatchEvent 不触发 @tap 须真实点击、swiper 多 tab 隐藏副本须可见性过滤、原生 picker 弹层不稳改页面内 fetch POST 同名 API、SPA 全载打断 evaluate 用 waitForFunction）；「会话与凭据」追加支付/二级密码不猜第二口令按算法本地重置；「造数与形态」追加 4 条（Redis List 库存模型本地必灌、MySQL enum 与数字比较按 1-based 索引解释、本地库缺表查源仓 init 脚本、卡包权益类多条件与的可用判定）；「BUG 立票」追加 2 条（前端静默下接口 500 伪装成缺数据的定性方法、敏感字段泄露顺带立票并核生产同构）。源自 app.snsxny.com 篇章三手机端四模块实战（2026-12-27，首页导航/商品下单/订单售后/礼品卡全链闭环验证）；SKILL.md 经验索引表同步加行。
+
 ## 1.18.29（2026-12-26）
 
 - **duo-manual 1.1.0 新增 skill**：系统使用手册工程——三篇章（管理后台/商家后台/用户端）× PC/手机端，真实操作截图 + 面向首次用户，分批产出到全功能覆盖。固化六条用户定规（BUG 立票/有头浏览器/菜单驱动带壳/面向首次用户/表单填完整选项解释/超视口滚动分段截）+ 照抄即用模板五件（cookie-login.sh AJAX 登录取 cookie、jar-to-json.mjs 注入、walk-shot.js 八种走查模式含 iframe 三层定位与日期组件 JS 设值、pdf-one.mjs+build-pdf.sh PDF 管道、manual.css 深浅色样式）+ lessons.md 四节经验（iframe 与组件/会话与凭据/造数与形态/BUG 立票）。源自 app.snsxny.com 全站手册工程实战（2026-12-25~26，防伪认证/合同管理两批产出验证）。
