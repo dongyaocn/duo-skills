@@ -2,7 +2,7 @@
 name: duo-dispatch
 description: 接收工单号并把 ready-for-agent 工单派给 codex 实施；含历史 reject 反馈时自动携反馈重派同一分支与 worktree
 metadata:
-  version: "1.5.16"
+  version: "1.5.17"
 ---
 
 # 派工给 Codex 实施（duo-dispatch）
@@ -222,3 +222,4 @@ awk '/^## 简报内容与契约$/{f=1;print;next} f && /^## /{exit} f' <技能�
 派工启动（codex 后台跑起、claimed 登记提交）后，**主动执行 `/duo-summary`** 给出当前流水线全景（在实施/待派/阻塞链），多票连派合并一次总结；与验收节点总结同理，不待用户敲命令。
 
 - **每票换会话**：验收收口后的换会话规则见 duo-review 收口联动节。派工启动后等待实施期间，主线只做低上下文占用的整理类工作；不在同一会话里连做「验收 A → 派工 B → 验收 B → 派工 C」多轮。
+- **能不能换会话（必答）**：收口时给用户的摘要最后，按 duo-brief「能不能换会话」给一行明确结论（`现在可以 clear` / `先别 clear：等 …`）。
