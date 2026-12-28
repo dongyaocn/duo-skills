@@ -3,6 +3,12 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.35（2026-12-28）
+
+- duo-review 1.5.20 → **1.5.21**：经验回灌 2 条（ExamSystem 招聘线工单 03 第 2 轮验收实例——本轮裁决 ACCEPT，快进合入 `feature/recruitment` @ `8d37166c`）。
+  - **「审查与判读」**：**走查代理报的「第三方内部报错」不能直接算实施方缺陷，先按工单验收标准写明的口径独立复测**——本例走查报「展开下拉 / 表格重排时 1～8 条 ResizeObserver loop completed with undelivered notifications」，页面代码 `ResizeObserver|requestAnimationFrame|tableReady` grep 0 命中；但工单验收标准写的是「四种进入方式各 3 次、window error 计数全 0」，口径是**进入方式**不是任意交互瞬间。编排方用同一份 02b `probe-ro.js` 复跑四路各 3 次共 15 次 → RO 报错 0 / 控制台 0 错 0 警告，另加 5 个下拉逐个展开、页签切换、7 次视口变化仍为 0，**走查那条复现不出来** → 判环境噪声（窗口被遮挡 / 失焦触发重排），记【不修留档】+ 建议另开票，不计实施方缺陷。不可复现 ≠ 缺陷，也不等于免责。
+  - **「前端与视觉验证」**：**浏览器断言脚本在视口覆盖后必须留稳定窗口，否则出假 FAIL**——同一份列宽断言脚本、同一份代码先 PASS 后 FAIL（表头 `scrollWidth 1080 > clientWidth 1062`、行内 4 个按钮整体右移 18px、末按钮「结束招聘」right=1320 越过表格可见右边界 1318，一度准备据此打回）；根因是脚本先 `Page.navigate` 再 `Emulation.setDeviceMetricsOverride`、**只等 800ms** 就取数，落在「Windows 纵向滚动条出现 / 消失（18px）带动表格重排列宽」的重排完成前，量到「重排前宽 1080 + 重排后容器宽 1062」的混合态。稳定窗口改 **3000ms** 后连续 3 轮 × 3 次取样 `scrollWidth === clientWidth`、按钮坐标完全一致、`verdict: PASS`。**验收方自己的探针也会出假阳性**：断言失败先做「同脚本连续 3 次 + 前后两拍读数是否自洽」的复现实验再判实施方；假失败样本要留档并在报告写明根因。
+
 ## 1.18.34（2026-12-28）
 
 - duo-dispatch 1.6.1 → **1.6.2**、duo-review 1.5.19 → **1.5.20**：经验回灌 5 条（ExamSystem 招聘线工单 03 首张 mcode 票的验收打回实例）。
