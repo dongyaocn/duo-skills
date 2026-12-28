@@ -3,6 +3,12 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.34（2026-12-28）
+
+- duo-dispatch 1.6.1 → **1.6.2**、duo-review 1.5.19 → **1.5.20**：经验回灌 5 条（ExamSystem 招聘线工单 03 首张 mcode 票的验收打回实例）。
+  - **duo-dispatch**（`references/lessons.md` 的「实施方通道：mcode 与 codex」节）：① **mcode 的日志在收尾前一直是空的，进度只能看 git**——`--output-format json` 只在进程退出时落一行 `exec.result`，整跑 35 分钟日志 0 字节，别把「日志没长」当卡死，进度看 worktree 改动 / 提交数 / 新增 `.duo-*` 产物；② **打回重派：派工脚本前置校验要求工单是 `claimed`**，reject 路径必须「写回反馈置 ready-for-agent → 重新置 claimed → 派工 → 提交 claimed 登记」，否则重派会以「FAIL 工单状态不是 claimed」退出码 2 挂掉。
+  - **duo-review**（`references/lessons.md` 的「前端与视觉验证」节）：① **布局类硬要求（1366 宽不出横向滚动条）静态闸门一条都查不出来**——本例 252 条规则全过、双轴阻塞 0、运行时自检 33 条全一致，照样横向溢出 94px、「暂停招聘」被裁；这类要求必须配「解析列宽算合计 vs 容器预算」的脚本 + 一条浏览器断言；② **列宽 / 尺寸类要求要写死可测的量**（容器可用宽、元素所需宽、合计上限），写「照设计稿比例」判不了通过，且设计稿本身可能偏小；③ **实施方把「未验证项需要真浏览器」如实写进已知遗留是正确披露**，既不据此免责、也不当通过依据——验收方直接排进自己的取证清单。
+
 ## 1.18.33（2026-12-28）
 
 - duo-dispatch 1.6.0 → 1.6.1：§2 第 8 条「实施一律交 codex」改为「实施一律交实施方（`codex` 或 `mcode`，见「实施方通道」节）」——1.18.32 新增 mcode 通道后这处旧口径会误导编排方以为实施只有一条路。
