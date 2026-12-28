@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.33（2026-12-28）
+
+- duo-dispatch 1.6.0 → 1.6.1：§2 第 8 条「实施一律交 codex」改为「实施一律交实施方（`codex` 或 `mcode`，见「实施方通道」节）」——1.18.32 新增 mcode 通道后这处旧口径会误导编排方以为实施只有一条路。
+
 ## 1.18.32（2026-12-28）
 
 - duo-dispatch 1.5.17 → **1.6.0**：**新增 mcode 实施通道**——派工不再只有 codex 一个实施方，新增 `<实施方>` 参数（`codex` 默认 / `mcode`），同一套流程、同一套三源核对，只有第 6 步的启动命令不同。SKILL.md 新增「实施方通道」节（选通道的 5 条判据 + 两通道能力差异对照表：沙箱 / 共享 `.git` 写权限 / 权限模式 / last-message 写入语义 / stdin / 退出码 / 机器可读结果 / 续跑入口）与 mcode 启动模板的 4 处硬差异（**不加 `--add-dir`**、`--permission full` 而非 smart、`--prompt-mode coding`、不必 `< /dev/null`）；§7 补「mcode 补充读数」（`<日志>.result.json` 的 `status`/`usage`/`sessionId`，**与退出码、last-message 自述同级，不能单独作为完成依据**），「故障与边界」补 4 条 mcode 专属分诊（退出码 2/3/4/6/7/130、权限失败、登录态失效、`--session` 续跑），经验索引表加「实施方通道：mcode 与 codex」一行。附模型档位表（`minimax/MiniMax-M4` 为编码派工首选、`M3.1-Flash` 省额度）与人工接手时的权限模式速查（TUI `Alt+M` 切 Ask/Auto/Full、`/add-dir <path>` 对应 codex 的 `--add-dir`）。
