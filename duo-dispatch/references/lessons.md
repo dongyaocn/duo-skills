@@ -191,6 +191,18 @@
 - **开验前静态检查发现的小问题走「编排方续跑」而非打回，续跑简报要把原简报里关于完成报告的全部硬规则原样带上**（eval-batch-lifecycle 实例，2026-12-28）/ 续跑回传同一 worktree（Rejects 零消耗，与本节冒烟范式同源），但续跑简报只写了要改的点，漏了「输出不节选」，续跑小节就用了节选 / 续跑简报 = 原简报「完成报告」硬规则清单原文（输出形态、落盘路径、四要素、不节选等）+ 本轮要改的点；派前对照原简报逐条勾。
 - **监视脚本按进程命令行识别本票 codex 时，识别串要与启动器 `-o` 的路径一致**（eval-batch-lifecycle 实例，2026-12-28）/ 监视脚本 `pgrep -f '<识别串>'` 用的识别串与启动器实际传给 `codex exec -o` 的路径不一致（相对 / 绝对、`~` 未展开、目录名差一段），首轮就误报 DONE / 识别串直接取启动器里 `-o` 变量的值（同一份配置或 `source` 同一个片段），派工后 `pgrep -af` 看一眼真实命令行再定；判 DONE 仍要过三源核对（`-o` 文件非空 + 进程已退出 + 末条消息非空）。
 
+## 实施方通道：mcode 与 codex
+
+- **mcode 通道不需要 `--add-dir`**：mcode 没有工作区沙箱，只有权限确认策略——`codex exec -s workspace-write --add-dir <共享 .git>` 那套授权在 mcode 侧不存在，共享 `.git` 与 worktree 元数据目录天然可写（2026-12-28 隔离仓库实测：worktree 内 `git commit` 成功落到共享 `.git/worktrees/<名>`，分支指针随之前移，`git worktree list` 可见）/ 照抄 codex 的 `--add-dir` 会直接报未知参数；反过来 codex 通道漏了 `--add-dir` 仍会踩「bwrap bind 源不存在 → 沙箱整体降级为只读」的坑。
+- **mcode headless 必须 `--permission full`**：headless 无人工确认界面，`--permission ask` 直接被拒；`smart`（=TUI Auto）遇到需升级确认的操作会**以运行时错误结束**而不是等待——派工要的是无人值守跑完 / 派工场景一律 `--permission full`，风险由「隔离 worktree + 简报禁区 + 静态闸门 + 验收双轴」四道闸承担；mcode 的 `full` 比 codex 的 `workspace-write` 宽，没有沙箱边界，所以隔离 worktree 是硬前提。
+- **mcode 不读 stdin，不必加 `< /dev/null`**：codex 会读 stdin，缺省会挂死后台任务（这是 codex 通道的硬铁律）；mcode 只有显式 `--input -` 才读 stdin / 照抄 codex 模板加 `< /dev/null` 无害但属噪音；**stdout/stderr 裸重定向到日志、不接管道**这条两个通道同样适用（管道会把退出码盖成 0）。
+- **mcode 的 `-o` 是成功后才原子写，比 codex 的 `-o` 稳**：codex 0.170 已知「退出阶段写 `-o` 报 No such file or directory」的现场故障（实施方按 DoD 清理 untracked 时误删）；mcode 的 `--output-last-message` 是「任务成功并完成 Runtime 关闭后原子写入」，写失败也会报失败 / 三源核对的「`-o` 非空」判据在 mcode 通道可以直接用；codex 通道仍须保留「以日志末尾 stdout 自述作为 last-message 等价证据」的兜底。
+- **mcode 的结构化结果给三源核对补了一条交叉读数**：`--output-format json` 的 stdout 是一行 `exec.result`（`status` / `usage` / `durationMs` / `sessionId` / `runId`），诊断走 stderr / 启动器另存 `<日志>.result.json` 便于机器读取；`status` 取值 succeeded / failed / timeout / cancelled / limit_exceeded，**它与退出码、last-message 自述同级，仍不能单独作为完成依据**；`sessionId` 是续跑抓手（`mcode exec --session <id> --cwd <worktree> "<续跑提示>"`），`usage.totalTokens` 用于记额度消耗。
+- **换通道＝换实施方会话，半成品仍在同一 worktree**：codex 与 mcode 的会话互不相通，但 worktree 与分支是共享的 / 同一张票中途换通道时提示词必须写明「工作区已有上次通道的改动，先 `git status` 核对后在其基础上续做」，并沿用「不新建 worktree、不动 Status、不计 Rejects」的续跑纪律。
+- **mcode 通道的最大价值是与 GLM 额度解耦**：codex 所配的 GLM 钥匙按【钥匙】计 5 小时 / 每周窗口，触顶即启动 429（ExamSystem 2026-12-28 两个 Claude 会话与多路 codex 同时被打断，团队两把要等到次日 08:41）；mcode 走 MiniMax 托管账号，与 GLM 窗口无关 / 额度吃紧且本票不能等、或要并行开两路实施时（两通道分属两套额度，可各跑一路），改派 mcode。
+- **mcode 的模型与档位按票选**：`--model` 只覆盖本次运行、`--effort` 档位须是所选模型支持的（否则启动前即非零退出码报错），两者都不写回会话——续跑时不指定 `--model` 则沿用会话原模型 / 编码派工用 `minimax/MiniMax-M4`（reasoning + tool_call 均开，400K 上下文 / 128K 输出，档位 low…max），窄修复与机械改动换 `minimax/MiniMax-M3.1-Flash` 省额度；改模型前先确认该模型在 `~/.minimax/config.yaml` 的 `provider.<p>.models` 里已配置。
+- **mcode 的 TUI 侧权限切换与派工无关、但人工接手时要用**：TUI 里 `Alt+M` 循环切 Ask / Auto / Full access，`/permission status` 看当前模式；TUI 里要访问工作区外目录（如共享 `.git`）用 `/add-dir <path>`——这是 codex `--add-dir` 在 mcode 侧的对应物 / headless 里没有 `ask`，所以派工永远走 `--permission full`。
+
 ## 环境与部署
 
 - **本地部署域名的生产构建产物 API 硬编码指向远程**（hsd 工单01 实例） / v4/v3 本地测试域名 serve 的是前端生产构建产物（.env.production 打包时 baseURL 写死 https://www 远程后端），浏览器打开 v4 验证前端按钮显隐实际打到生产后端——改动永远验不到，且远程库密码/数据与本地不同（登录失败假象）/ 验证"前端显隐+本地后端"全链路必须起前端 dev server（`pnpm dev`，.env.development 指向本地 API 域名），简报"环境教训"写明该项目的 dev server 端口与 API 指向矩阵；纯接口层验证可绕前端在部署域页面上下文直接 fetch 本地 API（同域无跨域）。

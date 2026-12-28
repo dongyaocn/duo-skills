@@ -1,13 +1,13 @@
 ---
 name: duo-dispatch
-description: 接收工单号并把 ready-for-agent 工单派给 codex 实施；含历史 reject 反馈时自动携反馈重派同一分支与 worktree
+description: 接收工单号并把 ready-for-agent 工单派给 codex 或 mcode 实施；含历史 reject 反馈时自动携反馈重派同一分支与 worktree
 metadata:
-  version: "1.5.17"
+  version: "1.6.0"
 ---
 
-# 派工给 Codex 实施（duo-dispatch）
+# 派工给 Codex / MCode 实施（duo-dispatch）
 
-按工单号派一张已就绪工单：读票、写自包含简报、登记 claimed、建立或复用隔离 worktree、后台启动 Codex，并以三源证据判定完成。**退出码不是完成依据。**
+按工单号派一张已就绪工单：读票、写自包含简报、登记 claimed、建立或复用隔离 worktree、后台启动实施方（**codex** 或 **mcode** 两个通道），并以三源证据判定完成。**退出码不是完成依据。**
 
 **机器前提**：WSL 发行版名与 node 加载方式（`. ~/.nvm/nvm.sh`）以宿主机器约定为准；文中 `Ubuntu-26.04` 为本机示例。
 
@@ -20,6 +20,37 @@ metadata:
 ## 输入
 
 - `<NN>`：两位工单号；可搭配 `<feature>` 指明工单目录，未给时从当前 feature 目录识别。
+- `<实施方>`（可选，默认 `codex`）：实施通道，见下节。
+
+## 实施方通道（`<实施方>`）
+
+派工有 **codex** 与 **mcode** 两个实施通道：同一套流程、同一套三源核对，只有第 6 步的启动命令不同。
+
+| 通道 | 二进制 | 额度来源 | 适用 |
+|---|---|---|---|
+| `codex`（默认） | `codex exec` | 上游 GLM 钥匙（5 小时 / 每周窗口，触顶即 429） | 沿用既有工单的既定通道；需要沙箱隔离时 |
+| `mcode` | `mcode exec` | MiniMax 托管账号（**与 GLM 窗口无关**） | 需要与 GLM 额度解耦；codex 侧 429 频发而本票不能等；并行开两路实施 |
+
+选通道的判据：
+
+1. **默认 `codex`**——不特别说明时沿用 codex，不擅自改变既有工单的通道。
+2. **改用 `mcode` 的三种情形**：① 上游 GLM 钥匙 5 小时窗口吃紧、codex 启动即 429，而本票不能等重置；② 要并行开两路实施（两通道分属两套额度，可各跑一路）；③ 本票简报要求实施方按仓库根 `AGENTS.md` 行事（mcode 启动即读 `AGENTS.md` 作为项目约定）。
+3. **同一张票不中途换通道**：换通道＝换实施方会话。已提交的半成品仍在同一 worktree、同一分支上，换通道续跑时提示词必须写明「工作区已有上次通道的改动，先 `git status` 核对后在其基础上续做」。
+4. **额度预检只对 codex 通道做**（`duo-quota pick --apply` 管的是 codex 所配的 GLM 钥匙）；mcode 通道不走这把钥匙，预检跳过，改用「启动后看退出码与日志」的常规判定。
+5. **换通道不改工单契约**：DoD、分支名、报告路径、四要素、三源核对全部照旧；工单 Comments 记一笔「换通道：codex → mcode，原因 <额度/并行>」。
+
+两个通道的能力差异（**第 6 步写命令时照此表**）：
+
+| 能力 | codex | mcode |
+|---|---|---|
+| 沙箱 | `-s workspace-write` + `--add-dir` 逐个授权目录 | **无工作区沙箱**（只有权限确认策略），因此**不需要 `--add-dir`** |
+| 共享 `.git` 写权限 | 靠 `--add-dir <主仓>/.git` 与 `--add-dir <主仓>/.git/worktrees/<名>` 显式授予 | 实测可直接写（无沙箱即无授权边界） |
+| 权限模式 | 沙箱固定 | `--permission full`（headless 不支持 `ask`；`smart`=Auto 遇需人工确认的操作会**直接失败**而不是等待） |
+| last-message | `-o <文件>`（已知收尾阶段写失败的真实故障） | `-o, --output-last-message <文件>`，**成功后才原子写** |
+| stdin | 会读 stdin，**必须 `< /dev/null`**，否则后台任务挂死 | 不读 stdin（除非显式 `--input -`），无需兜底 |
+| 退出码 | 0 成功；非 0 需查日志 | 0 成功 / 2 参数 / 3 配置 / 4 任务失败 / 6 超时 / 7 步数上限 / 130 中断 |
+| 机器可读结果 | 无 | `--output-format json` 给 `status`（succeeded / failed / timeout / cancelled / limit_exceeded）+ `usage` + `sessionId` |
+| 续跑 | `codex exec resume` | `mcode exec --session <id>` 或 `--continue` |
 
 ## 流程（顺序执行，失败即停）
 
@@ -130,6 +161,47 @@ wsl.exe -d Ubuntu-26.04 -- bash -c '. ~/.nvm/nvm.sh && cd ~/duo-worktrees/<仓�
 
 示例：`<主仓库WSL路径>`=`/mnt/e/projects/my-app`、`<仓库短名>`=`my-app`。
 
+**mcode 通道的启动模板**（`<实施方>` = `mcode` 时用这一段，替换上面 codex 那一段）：
+
+```bash
+wsl.exe -d Ubuntu-26.04 -- bash -c '. ~/.nvm/nvm.sh && cd <worktree> && mcode exec --cwd <worktree> --permission full --prompt-mode coding --model minimax/MiniMax-M4 --output-format json -o <last-message文件> "<指令>" > <日志> 2>&1'
+```
+
+与 codex 模板的硬差异（照抄会踩坑的四处）：
+
+1. **不加 `--add-dir`**：mcode 没有工作区沙箱，共享 `.git` 与 worktree 元数据目录天然可写。2026-12-28 隔离仓库实测：worktree 内 `git commit` 成功落到共享 `.git/worktrees/<名>`，分支指针随之前移（`git worktree list` 可见）。
+2. **`--permission full` 而非 `smart`**：headless 没有人工确认界面，`--permission ask` 直接被拒；`smart`（=TUI Auto）遇到需升级确认的操作会**以运行时错误结束**而不是等待——派工要的是无人值守跑完，故用 `full`，风险由「隔离 worktree + 简报禁区 + 静态闸门 + 验收双轴」四道闸承担。
+3. **`--prompt-mode coding`**：选编程任务系统指令（默认 `tui` 是终端通用指令）。
+4. **不加 `< /dev/null`**：mcode 不读 stdin（除非显式 `--input -`）；但 **stdout/stderr 仍必须裸重定向到日志、不接管道**。
+
+`--output-format json` 让 stdout 是一行 `exec.result` JSON，含 `status` / `usage` / `durationMs` / `model` / `sessionId` / `runId`；`sessionId` 是续跑抓手（`mcode exec --session <id> --cwd <worktree> "<续跑提示>"`）。诊断信息走 stderr，同进日志。
+
+**推荐：用通道无关的启动器脚本**（v1.6.0 新增）。把「启动实施」这一段收敛到技能自带的脚本，各工作线的派工脚本只换 `--impl`：
+
+```bash
+bash <技能目录>/duo-dispatch/scripts/dispatch-runner.sh \
+  --impl mcode \
+  --worktree <worktree> \
+  --log <日志> \
+  --last-message <last-message文件> \
+  --prompt "阅读 .duo-brief.md 并执行其中全部指令，完成后按简报 DoD 提交到当前分支"
+```
+
+`--impl codex` 时脚本按 §6 模板自行补齐 `--add-dir`——用 `git rev-parse --git-common-dir` 与 `--git-dir` 向 git 问真实路径（子模块仓的 worktree gitdir 在 `主仓/.git/modules/<子模块>/worktrees/<名>`，非子模块仓在 `主仓/.git/worktrees/<名>`），不再由调用方手拼，也就不会踩「bwrap 对不存在的 bind 源整体降级」的坑。脚本自己管裸重定向与退出码透传，并另写 `<日志>.result.json`（mcode 通道为 `exec.result` 结构化结果，codex 通道为 `{impl, exit_code}` 摘要）。调用方不要在脚本外再包管道，否则会盖掉退出码。
+
+**mcode 通道的模型与档位**：`--model <provider/model>` 只覆盖本次运行，`--effort <档位>` 只覆盖本次思考强度（档位须是所选模型支持的，否则启动前即以非零退出码报错）。本机 `~/.minimax/config.yaml` 已配置的模型：
+
+| 模型 id | 上下文 | 输出 | 思考档位 | 建议用途 |
+|---|---|---|---|---|
+| `minimax/MiniMax-M4` | 400K（可选 1M，标 higher usage） | 128K | low / medium / high / xhigh / max / default | **编码派工首选**——reasoning + tool_call 均开，复杂票更稳 |
+| `minimax/MiniMax-M3.1-Flash` | 400K（可选 1M） | 128K | 同上 | 默认模型；额度更省，适合窄修复与机械改动 |
+| `minimax/MiniMax-M3` | 400K | 128K | 同上 | 旧版兜底 |
+| `minimax/DeepSeek-Flash` | 400K | 128K | 同上 | 备用 |
+
+派工默认给 `minimax/MiniMax-M4`；窄修复轮次可降到 Flash 省额度。**换模型只改本次运行，不写回会话**——续跑（`--session` / `--continue`）时若不指定 `--model`，沿用会话原有模型。
+
+**人工介入时的权限模式速查**（派工途中需要 TUI 接手时）：TUI 用 `Alt+M` 循环切换 Ask / Auto / Full access，或 `/permission ask|auto|full` 与 `/permission status`；Headless 用 `--permission smart|full|off`（`smart` = TUI 的 Auto，`ask` 在 headless 直接被拒）。TUI 里要用到工作区外的目录（如共享 `.git`）时用 `/add-dir <path>` 增加可读写目录——这是 codex `--add-dir` 在 mcode 侧的对应物。
+
 **派工提示词模板 · 「交付前逐条自审」节（v1.5.0，首次派工与携反馈重派都带）**：提示词仍是上面一句；自审要求写进简报，固定一节，实施方照做。简报里原文如下（尖括号处按本票替换）：
 
 ```text
@@ -165,6 +237,8 @@ wsl.exe -d Ubuntu-26.04 -- bash -c '. ~/.nvm/nvm.sh && cd ~/duo-worktrees/<仓�
 
 三项齐备才可进入验收；缺任何一项都视为未完成。退出码、last-message 中的自述成功、“报告说已完成”，都不能单独作为完成依据。
 
+**mcode 通道的补充读数**：启动器另写 `<日志>.result.json`，内含 `exec.result` 的 `status` / `usage` / `durationMs` / `sessionId`。用法：`status` 必须是 `succeeded`（`failed` / `timeout` / `cancelled` / `limit_exceeded` 一律按未完成处理）；`usage.totalTokens` 用于记额度消耗；`sessionId` 留给续跑。**它同样不能单独作为完成依据**——与退出码、last-message 自述同级，只是多一条可交叉印证的读数。
+
 **三源核对的读取规范**：last-message 直接读（≤1KB）；分支改动用 `git diff --stat`，需要细看再 `git log --format=%s -n 5`；报告四要素用 `grep -c` 逐项计数；codex 日志只在 last-message 缺失时 `tail -n 30`，不得为确认完成而整读。
 
 **盲写交付冒烟门禁（2026-12-01 实例）**：交付物含实施方沙箱无法执行的脚本（禁 docker / localhost / 解释器）时，三源齐备后**先原样跑到第 1 个产物落盘**（如两遍式 diff 的 `MODE=baseline` 到首个快照）；首败则把真实报错原文作为续跑提示回传同一 worktree（「继续执行 .duo-brief.md：编排方冒烟报错如下 <原文>，修复后按 DoD 追加提交」，禁止 amend），最多 2 轮，每次结果记工单 Comments「编排方冒烟」不计 Rejects；能出产物后才进 `/duo-review`。
@@ -197,6 +271,9 @@ node <技能目录>/duo-dispatch/scripts/web-gate.mjs --worktree <仓库目录> 
 - **超时**：按约定停止等待并报告超时、已流逝时长、日志/last-message/diff/报告当前状态；不猜测成功，不删除现场，等人工裁决。
 - **空 diff**：报告三源核对结果与 last-message 摘要，判定未完成；不补写报告、不改动实施产物、不进入验收。
 - **报告缺失或四要素不齐**：按未完成处理；可把事实状态写回工单 Comments，但不把 Status 改为 done。
+- **mcode 通道启动即失败**：退出码 2 = 参数错、3 = 配置错、4 = 任务失败、6 = 超时、7 = 步数上限、130 = 被中断。处置按 `<日志>.result.json` 的 `status` 分诊：`limit_exceeded` 放宽 `--max-steps` 同 worktree 同分支续跑；`timeout` 加 `--timeout` 续跑；配置错（3）先 `mcode --version` 与 `mcode exec --help` 核参数名，不动工单 Status、不计 Rejects。
+- **mcode 通道权限相关失败**：headless 不支持 `ask`；`--permission smart` 遇到需人工确认的操作会直接报错而非等待——派工场景一律用 `--permission full`。若日志出现「需要 TUI 或 ACP」的运行时错误（Session 里有待处理问卷或权限请求），改用 `mcode exec --session <id> --cwd <worktree> "<续跑提示>"` 前先在 TUI 里处理掉，不要在 headless 里反复重试。
+- **mcode 通道登录态失效**：报配置错（退出码 3）或鉴权失败时，先让用户在自己的终端跑 `mcode login`；派工方不代持凭据、不把 key 写进简报或日志。
 
 ## 经验索引（条目在 `references/lessons.md`，按步骤只读对应小节）
 
@@ -214,6 +291,7 @@ awk '/^## 简报内容与契约$/{f=1;print;next} f && /^## /{exit} f' <技能�
 | 写「验收方代跑命令块」时 | 验收方代跑命令块 |
 | 写演练脚本参考实现与 fixture 说明时 | 演练脚本与造数 |
 | §6 启动实施前后 | 实施方与 Codex 沙箱 |
+| 派工前选通道、mcode 通道启动前后、换通道续跑 | 实施方通道：mcode 与 codex |
 | 写「环境教训」节时 | 环境与部署 |
 | 连派多票、登记与提交时 | 并行与流水线 |
 

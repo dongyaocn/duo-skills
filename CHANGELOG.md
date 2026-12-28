@@ -3,6 +3,13 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.32（2026-12-28）
+
+- duo-dispatch 1.5.17 → **1.6.0**：**新增 mcode 实施通道**——派工不再只有 codex 一个实施方，新增 `<实施方>` 参数（`codex` 默认 / `mcode`），同一套流程、同一套三源核对，只有第 6 步的启动命令不同。SKILL.md 新增「实施方通道」节（选通道的 5 条判据 + 两通道能力差异对照表：沙箱 / 共享 `.git` 写权限 / 权限模式 / last-message 写入语义 / stdin / 退出码 / 机器可读结果 / 续跑入口）与 mcode 启动模板的 4 处硬差异（**不加 `--add-dir`**、`--permission full` 而非 smart、`--prompt-mode coding`、不必 `< /dev/null`）；§7 补「mcode 补充读数」（`<日志>.result.json` 的 `status`/`usage`/`sessionId`，**与退出码、last-message 自述同级，不能单独作为完成依据**），「故障与边界」补 4 条 mcode 专属分诊（退出码 2/3/4/6/7/130、权限失败、登录态失效、`--session` 续跑），经验索引表加「实施方通道：mcode 与 codex」一行。附模型档位表（`minimax/MiniMax-M4` 为编码派工首选、`M3.1-Flash` 省额度）与人工接手时的权限模式速查（TUI `Alt+M` 切 Ask/Auto/Full、`/add-dir <path>` 对应 codex 的 `--add-dir`）。
+- 新增 `duo-dispatch/scripts/dispatch-runner.sh`：**通道无关的「启动实施方」入口**，把第 6 步从各工作线的派工脚本里收敛出来。`--impl codex|mcode` 切换通道；codex 通道用 `git rev-parse --git-common-dir` 与 `--git-dir` 向 git 问真实路径自行补 `--add-dir`（子模块仓 gitdir 在 `主仓/.git/modules/<子模块>/worktrees/<名>`、非子模块仓在 `主仓/.git/worktrees/<名>`），不再由调用方手拼路径，避免「bwrap 对不存在的 bind 源整体降级」；mcode 通道不加 `--add-dir`；两通道都自行管裸重定向（不接管道）与退出码透传，额外写 `<日志>.result.json`（mcode 为 `exec.result` 结构化结果、codex 为 `{impl, exit_code}` 摘要）。
+- duo-dispatch lessons 新增小节「实施方通道：mcode 与 codex」共 9 条：mcode 不需要 `--add-dir`（2026-12-28 隔离仓库实测：worktree 内 `git commit` 成功落到共享 `.git/worktrees/<名>`，分支指针随之前移）、headless 必须 `--permission full`（`ask` 被拒、`smart` 遇需人工确认会直接失败而非等待）、mcode 不读 stdin、mcode 的 `-o` 成功后才原子写（比 codex 的已知写失败故障稳）、结构化结果补一条交叉读数、换通道＝换实施方会话但共享 worktree、**mcode 通道与 GLM 额度解耦**（codex 的 GLM 钥匙按【钥匙】计 5 小时 / 每周窗口，触顶即 429；mcode 走 MiniMax 托管账号）、模型与档位按票选、mcode 的 TUI 权限切换与派工无关但人工接手时要用。
+- 起因：用户 2026-12-28 问「能把 mcode 也作为派发任务的一个渠道吗」——当时 GLM 5 小时窗口把两个 Claude 会话与多路 codex 一起打断（团队两把要到次日 08:41 才重置），需要一条与 GLM 额度无关的实施通道。落地前先在隔离仓库做冒烟（`< /dev/null`、worktree 提交落共享 `.git`、退出码与 `-o` 均正常，探针已清理），再改技能。工单 `03`（职位管理列表，ready-for-agent）作为首个真派工试点。
+
 ## 1.18.31（2026-12-28）
 
 - duo-brief 1.1.0 → 1.1.1：新增「能不能换会话（每次汇报必答）」一节——每次汇报四张卡片之后单独一行、用肯定句回答现在能不能 clear 重启会话（`现在可以 clear` / `先别 clear：等 <哪件事> 结束（约 N 分钟），它一回报我就说可以`），不写「建议视情况」「随时可以」这类让用户自己猜的措辞；判定只看「现在重启会话会打断什么」：本会话派出的子代理、`run_in_background` 托管任务、Monitor 布防、进行中的浏览器取证有任何一项在跑 → 先别 clear；只有 `setsid nohup` 起的 codex / 排队 / 监视脚本与已落盘的文档证据 → 可以 clear，前提是交接文档与记忆已更新到当前状态并写清新会话从哪接；用户要马上 clear 时照实说会损失什么，由用户决定。输出前自检 +1、完整示例补结尾行、description 同步。用户 2026-12-28 定规（ExamSystem），起因：用户问「我现在可以clear不」——以往汇报从不回答这一点；用户原话「以后汇报的时候明确告诉我现在是否可以clear重启session」「写入到duo套件中」。
