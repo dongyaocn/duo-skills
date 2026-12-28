@@ -160,6 +160,8 @@
 - **同前缀演练并行互踩**（merchant-contract 02/04 实例，2026-12-12）/ 两票演练脚本同用 contract-test- 造数前缀，并行跑时 A 票造数被 B 票清理段删除，断言假失败 / 同前缀演练严格串行，工单简报写明互斥约束；造数前缀按票分配不同值可根治。
 - **演练脚本向子进程传 MYSQL_TCP_PY 类共享路径变量必须 export**（merchant-contract 02/04 实例，2026-12-12）/ 脚本把 mysql_tcp.py 路径赋值给变量但未 export，bash 子进程（清理函数、嵌套脚本）里读空 → 残留清理静默空转 / 共享变量统一 export；清理后对触碰的每张表 COUNT 复核归零（与「环境还原结论按表核数」条互证）。
 - **php-app 容器 CLI 探针三连坑**（anti-fake-organic-cert 工单01 冒烟实例，2026-12-16）/ 编排方代跑连库探针时：①PHP 7.4 括号式 `namespace think {}` 块**不允许块外有任何代码**（"No code may exist outside of namespace {}"，fatal 还因 display_errors=Off 静默 255）——stub Env 类一律用声明式 `namespace think;` + class，PDO 等全局类全局限定 `\PDO`；②stub 的 `Env::get` 必须 `parse_ini_file` 读 .env（database.php 的 hostname 默认值是 localhost，真实值在 .env [database] 段）；③`host=localhost` 在 PDO mysql 下走 unix socket，容器间连接必须显式容器名（mysql-db）/ 三条叠加时探针只回 exit 255 无输出：先 `php -l` 语法定位，再逐层（stdin→include→PDO）打印探针，凭据只在容器内存流转不进会话输出。
+- **`bash <(git show 分支:文件)` 验证仓内脚本必踩 BASH_SOURCE 错位**（hr-ai-assistant 工单10 r2 验收实例，2026-12-29）/ 用进程替换把分支版脚本喂给 bash，脚本内 `ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"` 解析到 `/dev`（BASH_SOURCE=/dev/fd/63），`mkdir -p` 报「No such file or directory」——看似交付缺陷实为跑法假象，差点误判打回 / 进程替换路径不能参与 `dirname` 类相对解析 / 验证仓内相对路径脚本先落盘到真实仓布局（`/tmp/fake-repo/deploy/` + `git show > ` 还原目录层级），脚本对仓根的定位才成立；含下载段的脚本另用哨兵文件短路守卫（在 fake 布局放空的关键文件）做幂等验证，不真触发下载。
+- **编排方代跑命令的退出码不接管道——本轮重犯实例**（同上）/ `bash 脚本 | tail -6; echo rc=$?` 拿到的是 tail 的 0，脚本实为 1；同一会话早前刚引用过「退出码看脚本本身，不接管道」仍犯 / 管道让 `$?` 落在末段命令上 / 退出码判断紧跟原命令（`cmd; rc=$?`）或用 `pipestatus[1]`；与 duo-dispatch 静态闸门节同规，验收代跑命令块一律照办。
 ## 后端框架与数据库
 
 - **TP5.0 模板无 `|raw` 过滤器** / 视图写 `{$var|raw}` 即编译 fatal / admin 视图一律裸 `{$var}` 输出（php -l 查不出模板函数，视觉步骤才暴露）。

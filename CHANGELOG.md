@@ -3,6 +3,11 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.36（2026-12-29）
+
+- duo-review 1.5.21 → **1.5.22**：经验回灌 2 条进「演练脚本与断言」节（hr-ai-assistant 工单 10 round 2 验收实例——① `bash <(git show 分支:文件)` 进程替换让脚本 BASH_SOURCE 解析到 /dev/fd，仓内相对路径脚本验证必须落盘真实仓布局，险些把跑法假象误判为交付缺陷；② 编排方代跑退出码接管道取到 tail 的 0，同会话刚引用过规则仍重犯）。
+- duo-dispatch 1.6.2 → **1.6.3**：经验回灌 1 条进「简报内容与契约」节（同票 round 1 实例——「交付前逐条自审」对象须含范围交付物清单，实施方只审技术硬要求漏交 2 条交付物且未申报偏离，Rejects 白耗一轮；模板固定加「范围清单逐条在 diff 找落点，交付不了当轮申报」）。
+
 ## 1.18.35（2026-12-28）
 
 - duo-review 1.5.20 → **1.5.21**：经验回灌 2 条（ExamSystem 招聘线工单 03 第 2 轮验收实例——本轮裁决 ACCEPT，快进合入 `feature/recruitment` @ `8d37166c`）。
