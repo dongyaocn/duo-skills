@@ -193,6 +193,8 @@
 - **非 XHR 请求下 TP5 index 模块 `error()` 返回 HTML 提示页，XHR 下才 JSON**（同上实例）/ 演练脚本裸调拒绝镜头拿到标题「温馨提示」的 HTML，JSON 解析炸 / 期望 JSON 的调用一律带 `X-Requested-With: XMLHttpRequest`；与 L118「AJAX GET 走 json_encode 分支」是一体两面：XHR 头只给真正期望 JSON 的接口，取 HTML 页时裸 GET。
 - 新加的查询路径在「结果为空」时必然报错 / 查到空列表后没有早退，直接进了组装方法，里面的 `.in(列, 集合)` 在集合为空时被 MyBatis-Plus 拼成 `IN ()` / 老路径有早退，新路径照着写的时候漏了；对应的单测又只覆盖了老路径 / 审查新分支时对照老分支的空结果处理；用例要专门造「零数据」走新路径。
 - **FastAdmin 插件 Redis 配置副本独立于应用配置，容器内 host 必须用服务名**（merchant-contract 04 验收实例，2026-12-12）/ 本地 docker 环境 `addons/wanlshop/config.php:395` 插件自带 Redis 配置 host=127.0.0.1（容器内拒连，应为服务名 redis）——凡结算/下单成功路径触 WanlSdk 即空响应，拦截/拒绝路径不触 SDK 正常返回，演练失败谱呈「负例全过、成功路径全空」；实施方自报全绿是在自起栈（redis 正常）跑的，编排方复跑才暴露 / 失败谱出现「负例绿、正例空」先查容器日志 Connection refused 与 addons/*/config.php 插件配置副本（host 改服务名可临时修，跑完还原）；插件配置不在 application/extra 下，演练挂载/还原清单别漏。
+- **本地库无 databasechangelog 时全量 liquibase:update 必卡死**（exam 2026-12-30 实例） / 脱离 Liquibase 管控的本地库跑全量 update 会卡在任意历史 changeset（缺外键数据/缺列），与当前票无关 / `-Dliquibase.changeLogFile=<本票单文件>` 逐文件补执行是唯一合规通路（禁手动 SQL 不豁免），补完在验收记录留账哪些历史 changelog 仍未接管。
+
 
 ## 前端与视觉验证
 

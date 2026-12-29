@@ -3,6 +3,10 @@
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
 
 
+## 1.18.37（2026-12-30）
+
+- 经验回灌 3 条（exam assessment-scheduled-start 工单 01 验收实例，references-only，不动 SKILL.md）：① duo-review「后端框架与数据库」——本地库无 databasechangelog 时全量 liquibase:update 必卡死，单文件模式是唯一合规通路；② duo-dispatch「简报内容与契约」——「实体链加字段」必须点名 MyBatis 显式列清单（漏列=查询回显恒 null）；③ duo-dispatch「演练脚本与造数」——断言三对齐（验收节逐条映射 / Long→String 序列化 / BusinessLogicException 外层 code=业务码）。
+
 ## 1.18.36（2026-12-29）
 
 - duo-review 1.5.21 → **1.5.22**：经验回灌 2 条进「演练脚本与断言」节（hr-ai-assistant 工单 10 round 2 验收实例——① `bash <(git show 分支:文件)` 进程替换让脚本 BASH_SOURCE 解析到 /dev/fd，仓内相对路径脚本验证必须落盘真实仓布局，险些把跑法假象误判为交付缺陷；② 编排方代跑退出码接管道取到 tail 的 0，同会话刚引用过规则仍重犯）。

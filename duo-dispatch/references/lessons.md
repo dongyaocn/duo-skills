@@ -114,6 +114,8 @@
 - **「每个 import（含静态导入）都被使用」这类能静态判定的硬要求，只写进简报的环境教训不够，必须同时落进闸门规则**（eval-batch-lifecycle 三票在同一处失守，2026-12-26～28）/ 简报里的文字要求实施方可以「看到了但没做」，验收方只能读源码逐个找；闸门规则又只盯了评审时撞见的那一种 import（普通导入），静态导入漏了，下一轮才被需求轴揪出 / 闸门规则按「全部 import」写：逐文件列出全部 import（普通 + 静态 + 通配）并逐个 grep 使用处，一条规则覆盖一类，不针对撞见的那一个；派工模板把这条列为后端票固定项，规则脚本（`gate-imports` 形态）随简报一起干跑。
 - **简报里「输出原样贴报告」必须限量**（eval-batch-lifecycle 实例，2026-12-27）/ 要求「输出不节选、原样贴」，测试首跑失败的完整输出（上千行堆栈）被整段贴进报告，主线读一次报告就吃掉几万 token / 简报写明：失败输出只贴「汇总行 + 首条报错 + 末尾退出码行」，完整日志另存文件并在报告里给路径与行数；通过的输出块保留原样全贴（要逐字比对）。
 - **eslint / stylelint 闸门要拿基线读数对照，只数落在本票改动行上的问题**（eval-batch-lifecycle 实例，2026-12-28）/ 仓里存量有 lint 问题，闸门按「问题总数 = 0」写规则，实施方怎么改都是红的，或者为了变绿去动白名单外的文件 / 派工前在基线提交上跑一遍 lint 记下读数（总数、按文件分布）写进简报，规则写成「本票改动文件上的问题数不高于基线」或「只数 `git diff` 新增行上的问题」。
+- **「实体链加字段」必须点名 MyBatis 显式列清单**（exam assessment-scheduled-start 工单01 验收实例） / 实施方只加 ResultMap 映射与实体字段，SELECT 显式列清单（Base_Column_List 与各查询内联列枚举）漏列→该查询回显恒 null，列表/详情页空白且编译闸门全查不出 / 简报写实体链加字段时同步点名 mapper XML 全部显式列清单落点（grep 列名即可枚举），验收代修先例 1dc4a133。
+
 
 ## 验收方代跑命令块
 
@@ -161,6 +163,8 @@
 - **INSERT 自验用 `SELECT ROW_COUNT()` 跨连接恒 -1**（pc-merchant-trace 工单04 冒烟 r1 实例，37 处同犯）/ 脚本的 `q` 助手每次 `docker exec` 新起 mysql 连接，`ROW_COUNT()` 在新连接无前序语句恒返回 -1，INSERT 实际全部成功却被自验判死（data 真实入库可证）/ 自验一律改 `SELECT COUNT(*) FROM <表> WHERE <本行唯一键>`（同 shot 脚本先例），或单连接内 `INSERT ...; SELECT ROW_COUNT();` 经同一 `sh -c` mysql 会话执行。
 - **点击后即时 `isVisible/count` 断言对 Vue 异步渲染必假失败**（pc-merchant-trace 工单07 验收代修实例）/ shot 脚本自写 `assertVisible` 用 `locator.count()>0 + isVisible()` 即时检查，`click` 后 Vue 的 `v-if` 渲染在下一微任务，同步查 DOM 必空——探针加 800ms 等待就 PASS，脚本却 FAIL / 断言一律等待式：`locator.waitFor({ state:'visible', timeout:5000 })`；项目内已有 `waitForSelector(':not([v-cloak])')` 先例，自写助手不得退化回即时检查。
 - **CSV 夹具尾随换行被 PhpSpreadsheet Csv reader 读成空数据行**（同票冒烟 r2 实例）/ `printf '...\n'` 的文件末换行被 reader 当作第 N+1 数据行，空行全死于「产品类型无效」，行号整体错位、failed 计数虚高（4 行被读成 6 行）/ 夹具末行不带尾换行（`import_row` 拼接、末行 `printf '%s'`），同时 msg/failed 断言用 contains 宽松口径过滤空 reason 行兜底。
+- **断言三对齐：验收节逐条映射、Long 序列化、错误码真实形态**（exam assessment-scheduled-start 工单01 实例） / 工单验收第 2 条（start 拦截）没进脚本、断言拿 int 比 Long 序列化出的字符串、业务异常期望 200+status=0 实为外层 code=9000——三处全是盲写想当然 / 简报要求脚本断言清单与工单验收节一一对应编号；写明全局 Long→String 序列化下数字字段按字符串断言（int(...) 转换后比较）；写明 BusinessLogicException 经 GlobalExceptionHandler 外层 code=业务码（非 200+status=0）。
+
 
 ## 实施方与 Codex 沙箱
 
