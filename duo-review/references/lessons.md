@@ -343,6 +343,9 @@
 - **闸门脚本的规则清单要传绝对路径**（eval-batch-lifecycle 实例，2026-12-26）/ 闸门脚本开头先 `cd` 进 worktree，相对路径的规则清单从 worktree 里解析不到，脚本报找不到文件或静默按 0 条规则跑成全绿 / 一律传主仓 `.scratch/<feature>/tmp/<票>-gate-rules.txt` 的绝对路径；脚本加「规则条数 > 0」断言，0 条按环境错误退出。
 - **经验库单节就有几十 KB，按节整读代价太大**（2026-12-28 ExamSystem 实测：单节最大 38KB，开验前按索引读两三节就近 80KB）/ 节内条目每条一行且很长，整节读进主线一次就吃掉几万 token / 先 `grep -n -oE '^- \*\*[^*]+\*\*' references/lessons.md` 列出全部条目标题与行号，再只读命中的那几条（`sed -n 'Np'`）；三份 lessons 都适用。
 
+- **生产镜像库测试前先补「生产未部署 feature」的 changelog 差量**（assessment-scheduled-start 工单04 r2 实测，2026-12-30）/ 本地导入生产 dump 后本地代码含未发布 feature（01 票的 assessment_start_time 列），visit-password 直接 Unknown column SQL 报错——镜像库 schema = 生产已部署态，不等于本地代码所需态 / 镜像导入后跑 `mvn liquibase:update` 补齐代码与镜像 schema 的差量（Run:1 只应用缺失 changeset，幂等安全），再起后端；镜像库演练资产（本地造的 TSTART 账号等）会被覆盖，验收造数脚本按镜像库实况重新定位账号与量表 ID
+- **WSLg 下 playwright 驱动 Electron 真机客户端的四件套**（同上实例）/ WSL 无 GUI 想验真实 Electron 壳（激活门禁/机器码/WS 心跳），纯浏览器渲染验不到 / ① `_electron.launch` + `args:['.','--no-sandbox','--disable-gpu']`（WSL GPU/dri3）；② env 传 `VITE_DEV_SERVER_URL` 让 main 进程 apiBase 自动切本地后端（main L91 的 dev 分支）；③ `XDG_CONFIG_HOME` 指临时目录避开并行实例的单实例锁；④ `VSCODE_DEBUG=1` 起 vite 防插件自动拉 Electron——激活码占用/设备注册落库即持久证据，同码不能二次激活
+
 ## 流程与归档
 
 - **reject 终态的 HTML 报告勿漏**（wechat-draftbox-sync 工单02 实例）/ §9 说「accept 与 reject 终态均产出」，但携反馈重派节奏下 reject 报告易被跳过直接进 dispatch / reject 当轮即产出 `NN-review-reject-r<N>.html`（简版亦可），数据从工单 Comments 分级小节取，与 accept 版互补成完整时间线。

@@ -1,3 +1,7 @@
+## 1.18.39（2026-12-30）
+
+- duo-dispatch 1.6.4：lessons 记「dispatch-runner 未给主仓 .scratch 授权，跨仓报告 fallback 到 worktree 根」——启动器对报告路径不在实施仓的票应自动补第三条 --add-dir；已发生时验收方合并增量小节回主仓并注记。
+- duo-review 1.5.23：lessons 记两条——「生产镜像库测试前先补未部署 feature 的 changelog 差量」（镜像 schema=生产已部署态≠本地代码所需态，导入后 mvn liquibase:update 补差量）；「WSLg 下 playwright 驱动 Electron 真机客户端四件套」（--no-sandbox/--disable-gpu、VITE_DEV_SERVER_URL 切本地后端、XDG_CONFIG_HOME 避单实例锁、VSCODE_DEBUG=1 防插件拉起）。
 # 更新日志
 
 skills-cli 更新识别说明：`npx skills update dongyaocn/duo-skills -g` 按全局锁 `~/.agents/.skill-lock.json` 条目的 `source + ref` 拉远端最新提交，比对技能目录内容哈希识别更新（不读 git tag，也不读 `metadata.version`）；套件级 tag（`vX.Y.Z`）与顶节版本一致，供人读版本 / `git describe --tags` / `-b vX.Y.Z` 钉装，`metadata.version` 供 `/duo-sync status` 核对安装副本；识别不到更新见 duo-sync 的排查表。
