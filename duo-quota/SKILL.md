@@ -2,7 +2,7 @@
 name: duo-quota
 description: GLM Coding Plan 多钥匙额度池——逐钥匙活体探测「5 小时 / 每周使用上限」、按优先级自动把 codex 切到可用钥匙（pick --apply）、账号全部额度维度剩余量与重置时刻（⚠⛔ 预警）、主线 Claude Code 自身 token 消耗的本地 transcript 统计（usage）、Claude Code 状态栏常驻显示「本会话上下文 · 今日消耗 · GLM 在用钥匙及其账号 5h/周 窗口百分比 / 触顶钥匙」（statusline --install，零 token）、全部触顶时给最早重置时刻与一次性定时参数；token 只出 sha256 指纹永不回显。当 codex 启动即 429 / 额度触顶 / 要查看或切换 GLM 钥匙 / 问主线烧了多少 token / 想在状态栏盯住余量时使用，派工前由 duo-dispatch 自动调用。
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
 ---
 
 # GLM 多钥匙额度池（duo-quota）

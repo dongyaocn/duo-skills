@@ -66,6 +66,18 @@ function writePreload(home, { mode = 'usage-ok' } = {}) {
   return file;
 }
 
+function writeNoNetworkPreload(home, callLog) {
+  const file = path.join(home, 'no-network-stub.mjs');
+  fs.writeFileSync(file, `
+    globalThis.fetch = async (url) => {
+      const fs = await import('node:fs');
+      fs.appendFileSync(${JSON.stringify(callLog)}, String(url) + '\\n');
+      throw new Error('usage 子命令不得发起远端请求');
+    };
+  `);
+  return file;
+}
+
 function environment(home, { token = 'offline-personal-token' } = {}) {
   const keyring = writeKeyring(home, token);
   return {
@@ -180,6 +192,19 @@ test('exit falls back deterministically when stdout callback is swallowed', () =
       return realWrite(chunk, encodingOrCallback, callback);
     };
   `);
+  const missingKeyring = run(
+    ['--import', stub, GLM, 'statusline', 'info'],
+    {
+      HOME: home,
+      PATH: process.env.PATH,
+      DUO_QUOTA_TEST_LEAK_HANDLE: '1',
+    },
+    { timeoutMs: 3_000 },
+  );
+  assert.equal(missingKeyring.status, 1, `${missingKeyring.stderr}\n${missingKeyring.stdout}`);
+  assert.ok(missingKeyring.stdout.includes('错误：'));
+  assert.ok(missingKeyring.elapsedMs < 3_000, `失败兜底退出耗时 ${missingKeyring.elapsedMs}ms`);
+
   const result = run(
     ['--import', stub, GLM, 'status', '--json'],
     {
@@ -195,6 +220,82 @@ test('exit falls back deterministically when stdout callback is swallowed', () =
   assert.equal(parsed.accounts[0].usage24h.tokens, 656_920_940);
   assert.match(result.stderr, /DUO_QUOTA_DEBUG_EXIT resources=.+; handles=.+/);
   assert.doesNotMatch(result.stderr, /offline-personal-token/);
+});
+
+test('usage command summarizes local transcripts without remote requests', () => {
+  const home = makeHome();
+  const callLog = path.join(home, 'remote-request.log');
+  const now = new Date().toISOString();
+  const projectDir = path.join(home, '.claude', 'projects', 'C--test-project');
+  fs.mkdirSync(projectDir, { recursive: true });
+  const transcript = [
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: now,
+      sessionId: 'usage-session',
+      isSidechain: false,
+      message: {
+        id: 'usage-main',
+        model: 'glm-test',
+        usage: { input_tokens: 1_000, cache_creation_input_tokens: 200, cache_read_input_tokens: 300, output_tokens: 40 },
+      },
+    }),
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: now,
+      sessionId: 'usage-session',
+      isSidechain: true,
+      message: {
+        id: 'usage-side',
+        model: 'glm-test',
+        usage: { input_tokens: 200, cache_creation_input_tokens: 100, cache_read_input_tokens: 400, output_tokens: 8 },
+      },
+    }),
+    JSON.stringify({
+      type: 'assistant',
+      timestamp: now,
+      sessionId: 'usage-session',
+      isSidechain: false,
+      message: {
+        id: 'usage-main',
+        model: 'glm-test',
+        usage: { input_tokens: 1_000, cache_creation_input_tokens: 200, cache_read_input_tokens: 300, output_tokens: 40 },
+      },
+    }),
+  ].join('\n');
+  fs.writeFileSync(path.join(projectDir, 'usage-session.jsonl'), `${transcript}\n`);
+  const result = run(
+    ['--import', writeNoNetworkPreload(home, callLog), GLM, 'usage', '--json'],
+    { HOME: home, PATH: process.env.PATH },
+    { timeoutMs: 3_000 },
+  );
+  assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
+  assert.ok(result.elapsedMs < 3_000, `usage 退出耗时 ${result.elapsedMs}ms`);
+  assert.equal(fs.existsSync(callLog), false, result.stderr);
+  const parsed = JSON.parse(result.stdout);
+  assert.equal(parsed.days, 1);
+  assert.equal(parsed.files, 1);
+  assert.equal(parsed.messages, 2);
+  assert.equal(parsed.dupLines, 1);
+  assert.equal(parsed.sessions.length, 1);
+  assert.equal(parsed.sessions[0].session, 'usage-session');
+  assert.equal(parsed.sessions[0].requests, 2);
+  assert.equal(parsed.sessions[0].input, 2_200);
+  assert.equal(parsed.sessions[0].output, 48);
+  assert.equal(parsed.sessions[0].mainInput, 1_500);
+  assert.equal(parsed.sessions[0].sideInput, 700);
+  assert.equal(parsed.byModel[0].model, 'glm-test');
+
+  const text = run(
+    ['--import', path.join(home, 'no-network-stub.mjs'), GLM, 'usage'],
+    { HOME: home, PATH: process.env.PATH },
+    { timeoutMs: 3_000 },
+  );
+  assert.equal(text.status, 0, `${text.stderr}\n${text.stdout}`);
+  assert.ok(text.elapsedMs < 3_000, `usage 文本退出耗时 ${text.elapsedMs}ms`);
+  assert.equal(fs.existsSync(callLog), false, text.stderr);
+  assert.ok(text.stdout.startsWith('Claude Code 本地消耗（近 1 天 · 1 个 transcript 文件 · 2 条消息，去重掉 1 行流式重复）'));
+  assert.ok(text.stdout.includes('glm-test 请求 2 / 输入 2200 / 输出 48'));
 });
 
 test('exit codes stay 1 or 2 for configuration and pool failures', () => {

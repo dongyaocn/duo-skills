@@ -3,6 +3,7 @@ duo-quota —— GLM Coding Plan 多钥匙额度池
 用法：
   node glm-quota.mjs status [--probe] [--no-usage] [--model M] [--json]
       逐钥匙列出：优先级 / 在用端 / 活体探测（--probe 才打真实请求，按钥匙）；每个账号一段：套餐、全部额度维度（百分比 + 剩余/配额 + 重置时刻，≥80% ⚠ ≥100% ⛔）、24h 用量
+      24h 用量取自用量接口 model-usage，按账号聚合（同一账号下多把钥匙的 24h 用量完全一致）；分模型用量取 modelDataList[].tokensUsage 逐小时求和（窗口口径，不是自然日、不混入未确认周期数）；团队全零时不展示分模型括号
   node glm-quota.mjs probe [--refresh] [--model M] [--json]
       等价 status --probe；--refresh 忽略「已触顶未重置」缓存重新探测
   node glm-quota.mjs pick [--apply] [--tool codex|claude] [--model M] [--refresh] [--json]

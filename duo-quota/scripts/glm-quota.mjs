@@ -74,10 +74,10 @@ const debugExitSummary = () => {
 const finish = (code = 0) => {
   debugExitSummary();
   let exited = false;
-  const quit = () => { if (!exited) { exited = true; process.exit(code); } };
-  // stdout 回调确认重定向时尾行已交给系统；不可复现的回调失联用不 ref 的兜底退出，残留句柄也无法拖住进程。
-  const fallback = setTimeout(quit, 300);
-  fallback.unref();
+  let fallback = null;
+  const quit = () => { if (!exited) { clearTimeout(fallback); exited = true; process.exit(code); } };
+  // stdout 回调失联时兜底不能 unref：否则事件循环自然排空、进程以 0 退出，目标失败退出码会丢失。
+  fallback = setTimeout(quit, 300);
   process.stdout.write('', () => { clearTimeout(fallback); quit(); });
 };
 class Quit extends Error { constructor(code) { super('duo-quota-exit'); this.code = code; } }
