@@ -1,3 +1,7 @@
+## 1.18.40（2026-12-30）
+
+- duo-review 1.5.24：lessons 记「表单提交型入口的端到端造数须核注册依赖与状态机前置」（hsd-exam 03 票实例）——visit-password 需已注册用户、start 恢复分支优先于未开始闸门，造数清单要覆盖入口链路全部前置，测「新答被拦」的受邀行须无进行中答卷。
+
 ## 1.18.39（2026-12-30）
 
 - duo-dispatch 1.6.4：lessons 记「dispatch-runner 未给主仓 .scratch 授权，跨仓报告 fallback 到 worktree 根」——启动器对报告路径不在实施仓的票应自动补第三条 --add-dir；已发生时验收方合并增量小节回主仓并注记。
