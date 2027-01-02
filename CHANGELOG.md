@@ -1,3 +1,7 @@
+## 1.18.44（2027-01-02）
+
+- duo-dispatch：lessons 记两条（hsd mbo-filing-givescore-gate 工单01 验收实例）——「静态闸门规则与『零改动』红线条款自相矛盾，实施方被迫改名过闸」（`=N` 计次把变量引用数进去，基线 6 次对规则 2 次；写规则前先 grep -c 数基线、只锁 key 语义点）；「web-gate.mjs 硬性要求 package.json，后端仓闸门用法错误退出」（后端仓走手工等价：规则 grep -c + diff --check + 调试残留扫描）。
+
 ## 1.18.43（2027-01-02）
 
 - duo-review 1.5.25：lessons 记两条（cycle-auto-launch 工单04 round 2 验收实例）——「『后端会兜住 X』类推理必须单独核写路径，读路径判空不是写路径防线」（三方静态推理全错、实跑即炸 create 500）；「DOM 定位符源码有属性≠运行时存在」（reka-ui data-slot 未落渲染 DOM，验收代修连栽两次，代修三要件补第④条运行时验证）。
