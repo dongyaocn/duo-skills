@@ -1,3 +1,7 @@
+## 1.18.46（2027-01-02）
+
+- duo-review 1.5.26：lessons 记两条（cycle-auto-launch 工单05 r2 合入实例）——「沙箱 GIT_DIR 临时副本提交后原 worktree 的 index 停在旧中间态，git status 显示假 MM」（判真实差异用 git diff HEAD；提交前显式 add 全部涉改文件刷新 index）；「浮层面板 teleport 到 body 后 row.locator 作用域错」（r1 关闭态恒假的姊妹坑——r2 修掉挂载时机后又接力出作用域错；断言与点击统一 page.locator 顶层级；失败快照里元素在 DOM 但超时=作用域错，不在 DOM=挂载时机错）。
+
 ## 1.18.45（2027-01-02）
 
 - duo-dispatch 1.6.5：lessons 记三条（exam invite-assessment-code 工单01 三轮验收实例）——「docker exec 容器内 mysql 客户端严禁带宿主机映射端口」（宿主映射 3360 ≠ 容器内 3306，容器语境走默认 socket）；「bash 数组拼 SQL IN 必须先 IFS=, CSV 化」（`${arr[*]}` 空格展开 → ERROR 1064）；「反馈/简报里的连接参数必须注明执行语境」（r1 反馈宿主机视角未注明，实施方带进容器语境致 r2 打回，Rejects 烧在验收方措辞上）。

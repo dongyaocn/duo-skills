@@ -267,6 +267,7 @@
 - **DOM 定位符「源码有属性」≠运行时存在，代修脚本的选择器必须实跑验证后才算核实**（cycle-auto-launch 工单04 r2 验收实例，2027-01-02；验收方代修连栽两次同坑）/ 验收代修 e2e 关闭按钮定位先写 `[data-slot="dialog-close"]`——组件源码 DialogClose.vue 确有该属性（grep 实证）但 reka-ui 运行时未把它落到渲染 button（DOM 数量=0），15s 超时；第一轮还写「已核实存在」——核实的是源码不是运行时；此前 Esc 关闭也是没核组件 `closeOnPressEscape:false` 配置就改 / 代修三要件补第④条「运行时验证」：涉及第三方组件运行时行为的改动（DOM 属性、事件、关闭行为），先在真浏览器探针里验证选择器 count≥1 且行为生效（本例真定位符=`[role="dialog"] button:has(svg.lucide-x)`，count=1、点击关闭、无遮罩残留）；「源码 grep 命中」只证明代码写了，不证明框架渲染了
 ## Git、worktree 与合入
 
+- **沙箱 GIT_DIR 临时副本提交后，原 worktree 的 index 停在旧中间态，`git status` 显示假 MM**（performance-appraisal 工单05 r2 合入实例）/ codex 沙箱只读时以 `GIT_DIR=<副本> GIT_WORK_TREE=<worktree>` 提交成功，但原 worktree 自己的 index 文件没跟上——之后 `git status`/`git diff` 对涉改文件显示 MM（staged+unstaged），看着像未提交改动，实为 index 投影；按 status 停手会误判「有未提交交付物」，直接 commit 又会把 stale index 里的旧 blob 一起提交 / 判真实差异用 `git diff HEAD --stat`（工作区 vs HEAD），为空即仅投影；提交前把全部涉改文件显式 `git add` 刷新 index，再 `git diff --cached --stat` 核对提交面=预期差异，然后 commit。
 - **并行组合入协议**：同组并行票按依赖序逐票 ff 合入；后票 merge-base 被前票合入推走、ff-only 失败时，执行**受控 rebase**——在实施 worktree 内 `git rebase <主分支>` 逐冲突解决（只取双方意图的并集，不改业务语义），复跑该票关键断言全绿后重走第 5 步合入；冲突涉及业务语义取舍或 rebase 超过 5 个文件时停下请示用户。rebase 仅限编排方为合入执行，不违反对实施方的禁令。
 - **`git checkout -- .` 全量还原误伤工作区私改** / 目标本只还原个别文件，却把 stash pop 回来的本地环境配置一并抹掉（五件套险丢）/ 还原**逐一指定路径** `git checkout -- <path>`；stash pop 后记录其 hash（输出里有），误删可 `git stash apply <hash>` 从未 gc 的对象救回——工单10 实战救回成功。
 - **验收 worktree 基点必须复核为主线最新**（工单03 实例,初判曾误报） / EnterWorktree/新建 worktree 默认基于"当前 HEAD"——主仓若处 detached 老点（本案 9795349,落后主线十余提交）,检出即缺一堆后来入库的文件,首编白屏,易误判为"主仓有未提交依赖" / 建 worktree 后立即 `git log --oneline -1` 与主线最新比对,落后即以正确基点重建;确认缺文件时先 `git ls-files` 核其在库状态再下"未提交"结论;rsync 补齐是兜底而非根治（须排除 pages/ 保实施代码）。
@@ -429,3 +430,4 @@
 ## 前端与视觉验证（追加 · 2027-01-02）
 
 - **reka-ui 系浮层（FaPopover/FaDropdown）关闭态不挂载面板内容，关闭态断言恒假**（同票实例）/ spec 未点开 more 菜单即断言面板内「重置重试」按钮可见 → 恒假超时；trace 显示 needManualCount=1 已正确下发浏览器——后端链路无过错，纯断言姿势；易被误读成后端缺陷 / 断言浮层内元素必须先真实点开触发器再断言（与「弹窗按钮在 teleport 层」同级的环境教训）；验收 e2e 红时先看 trace 的网络面再定责。
+- **浮层面板 teleport 到 body 后，`row.locator` 作用域内找不到面板内按钮——r2 修掉「关闭态恒假」后接力出「点开态作用域错」**（performance-appraisal 工单05 r2 实例）/ 同一断言点两轮各犯一半：r1 未点开菜单就断言（关闭态不挂载），r2 点开了但用 `row.locator(...)` 在 tr 作用域内找——面板 teleport 到 body，row 子树里永远没有该按钮，确定性超时；失败瞬间 a11y 快照实证菜单已展开且按钮已渲染，显隐联动功能正确，纯 locator 作用域错 / 浮层内元素的「断言」与「点击」统一用 `page.locator` 顶层级定位（触发器本身在行内才用 row 作用域）；e2e 失败先看 Playwright 失败截图/快照里元素在不在 DOM，在 DOM 但超时=作用域错，不在 DOM=挂载时机错，两种修法不同。
