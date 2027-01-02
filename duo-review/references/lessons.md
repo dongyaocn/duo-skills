@@ -420,3 +420,12 @@
 - **codex exec「patch 文本不落盘」的零交付形态与续跑纠正**（anti-fake-organic-cert 工单11 r1 实例，2026-12-23）/ codex 退出码 0、last-message 非空，但内容是 apply_patch 文本而非完成自述——改动只在文本里，worktree 干净、零提交、报告未落盘（三源仅源 1 满足）/ 模型偶发把改动当文本输出而不调用文件写入工具 / 三源核对「分支 diff 非空」一票否决即拦住；续跑提示词三要素：点明上次输出是 patch 文本未落盘（git status 干净佐证）+「用你的文件写入工具（不要输出 patch 文本）」+「写后 grep 自查关键方法存在」——同 worktree 同分支一轮即纠正（r2 正常交付），不新建 worktree 不计 Rejects
 - **演练锚定断言的 JOIN 左表变量必须在码造数段实际造行；同一锚定变量的多个期望必须同一算式导出**（同工单冒烟 r3→r4 实例，2026-12-23）/ ①log 造数全挂 TREND_CODE 名下但码造数段从未造该码行——INSERT 成功 259 行、JOIN qrcode 全部不命中、锚定断言 0（176/240 差值恰为缺失变量行数即铁证）；②作者改环比期望 1233（隐含 prev=18）漏改同变量另一断言的 23——两处期望互斥，实跑只暴露其一 / 造数段与断言段的变量清单做一次 grep 对账（每个进 log 的 code 必须在 qrcode INSERT 里出现）；同一 DB 量（prev_total/total）被多处断言引用时期望值从同一算式注释导出，改锚定先 grep 全部引用点
 - **「不含」断言禁用正向 assert_contains：实现正确时必失败、泄漏时反而通过**（anti-fake-organic-cert 工单09 冒烟实例，2026-12-25）/ 演练用 `assert_contains(haystack=history IDs, needle=本店ID)` 断言「history 不含在售行」——语义完全反向：只在实现泄漏时 PASS，正确排除时反报 XX；同冒烟还连带两坑：信封键冻结断言的期望键表混入行级键（abnormal_count 是行九键不是信封六键）、fixture 注释算式与硬编码锚不一致（2+2+2+1+1+0=8 锚却写 6，DB actual=8 才对）/ 负向断言写反向 helper（该票新增 `assert_not_in`：逗号定界整段匹配，防 5∈35 子串误判）；键集合断言用 pykeys 全键对照；算式锚与 fixture 注释同源一处定义——冒烟首跑 XX 逐条定性脚本缺陷还是产品缺陷，先读断言语义方向再定责
+
+## 后端框架与数据库（追加 · 2027-01-02）
+
+- **Spring 新 controller 类级 @RequestMapping 前缀 + 方法级 @GetMapping「全路径」常量叠加 = 路由双前缀**（performance-appraisal 工单05 实例）/ `@RequestMapping("/cycle-launch-record")` 类上 + `@GetMapping(PAGE_PATH)` 而常量是 `/cycle-launch-record/page` → 实际注册 `/cycle-launch-record/cycle-launch-record/page`：启动零警告、单测不走路由、前端必 404；实跑 curl 打错路径 code=10000「No endpoint」、打对双路径业务 code=0（逻辑本体正确，纯注册错位——最易被「单测全绿」掩盖）/ 新 controller 方法级路径一律写相对段（`/page`）；派工契约里写全路径供前端调用，但明示「实现侧方法级注解写相对段」；验收对新端点必须 curl 真实注册路径冒烟，不能以「业务逻辑正确」替代注册验证。
+- **docker exec mysql 直插中文不带 `--default-character-set=utf8mb4` = 乱码入库**（同票实例）/ e2e spec 自带的 mysqlExec helper 沿用 global-setup 形态但 global-setup 只清数据不插中文，新 spec 插中文周期名/错误摘要全部乱码（HEX 可证）——乱码是潜伏缺陷，修好前一个阻塞后才在「搜不到中文」上接力暴露 / e2e 造数 helper 的 mysql 命令参数固定带该 flag；验收造数类 spec 时先插一条中文数据 HEX 抽查编码。
+
+## 前端与视觉验证（追加 · 2027-01-02）
+
+- **reka-ui 系浮层（FaPopover/FaDropdown）关闭态不挂载面板内容，关闭态断言恒假**（同票实例）/ spec 未点开 more 菜单即断言面板内「重置重试」按钮可见 → 恒假超时；trace 显示 needManualCount=1 已正确下发浏览器——后端链路无过错，纯断言姿势；易被误读成后端缺陷 / 断言浮层内元素必须先真实点开触发器再断言（与「弹窗按钮在 teleport 层」同级的环境教训）；验收 e2e 红时先看 trace 的网络面再定责。
