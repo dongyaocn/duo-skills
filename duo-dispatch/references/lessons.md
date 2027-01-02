@@ -125,6 +125,7 @@
 - **API 生成的服务端产物不在脚本 cleanup 字面覆盖内时，简报要写明「按 download_url 对称删除」**（hsd-xinhuo achi-wages-export-idcard 工单01 实例）/ 简报§四.5 只写「脚本结束必须 rm 本次生成的文件（按脚本记录的路径）」，实施方据此只清理 tinker 生成文件，T5 经 HTTP 导出接口落盘的 xlsx 无路径记录被留在服务端 exports/ 目录，Standards 轴按简报偏离留档、验收方手工清理三份 / 涉及 API 产出文件的票，清理条款写明「接口返回的 download_url/file_name 也属本次生成，解析后对称删除（含 URL 解码与日期目录）」，或显式声明「接口产物允许残留、由验收方清理」。
 - **代跑挂载清单按 `git diff --name-only <base>..<branch>` 全量生成，不手写**（pc-merchant-trace 工单02 r3 冒烟实例）/ 手写清单漏挂 `Wanlshop.php`（`merchantForbidden()` 文案），主工作区混跑 develop 旧版 → S16 214/1，`a12A文案 actual=You have no permission` 看着像代修回归 / 清单由 diff 命令取、`cp` 后 `md5sum` 对照 worktree 权威版；跑完按同一清单逐一还原（`git checkout -- <path>` + `rm` 新增文件）。
 - **「干净环境」unset 变量时别连带 unset 掉需要账号的套件**（同上实例）/ 代跑脚本 `unset ACCOUNT PASSWORD SHOP_ID` 后 extract-diff 死在登录段 / 干净环境只针对会污染的 `BASE/RUN/SHOP_ID` 类变量；需要账号的套件单独子 shell 喂入 `( export ACCOUNT=… PASSWORD=… SHOP_ID=…; MODE=verify RUN=NN bash tests/x.sh )`（本地测试 fixture 常量可写，生产凭据不可）。
+- **反馈/简报里的连接参数必须注明执行语境（宿主机 vs 容器内）**（exam invite-assessment-code 工单01 r1→r2 实例，2027-01-02）/ r1 反馈写「允许内联本地 dev 库连接参数（host 127.0.0.1、port 3360）」是宿主机映射视角且未注明——实施方把 3360 原样带进 `docker exec` 容器内语境致 ERROR 2003，r2 打回（Rejects 烧在验收方反馈措辞上，工单已如实注记定责） / 端口一类环境参数在不同执行语境下语义不同，裸给数值等于留歧义 / 反馈给端口时同时给「谁在连、从哪连」：`宿主机侧连接 -h127.0.0.1 -P3360；docker exec 容器内走默认 socket，不带 -h/-P`。
 
 ## 演练脚本与造数
 
@@ -164,6 +165,7 @@
 - **点击后即时 `isVisible/count` 断言对 Vue 异步渲染必假失败**（pc-merchant-trace 工单07 验收代修实例）/ shot 脚本自写 `assertVisible` 用 `locator.count()>0 + isVisible()` 即时检查，`click` 后 Vue 的 `v-if` 渲染在下一微任务，同步查 DOM 必空——探针加 800ms 等待就 PASS，脚本却 FAIL / 断言一律等待式：`locator.waitFor({ state:'visible', timeout:5000 })`；项目内已有 `waitForSelector(':not([v-cloak])')` 先例，自写助手不得退化回即时检查。
 - **CSV 夹具尾随换行被 PhpSpreadsheet Csv reader 读成空数据行**（同票冒烟 r2 实例）/ `printf '...\n'` 的文件末换行被 reader 当作第 N+1 数据行，空行全死于「产品类型无效」，行号整体错位、failed 计数虚高（4 行被读成 6 行）/ 夹具末行不带尾换行（`import_row` 拼接、末行 `printf '%s'`），同时 msg/failed 断言用 contains 宽松口径过滤空 reason 行兜底。
 - **断言三对齐：验收节逐条映射、Long 序列化、错误码真实形态**（exam assessment-scheduled-start 工单01 实例） / 工单验收第 2 条（start 拦截）没进脚本、断言拿 int 比 Long 序列化出的字符串、业务异常期望 200+status=0 实为外层 code=9000——三处全是盲写想当然 / 简报要求脚本断言清单与工单验收节一一对应编号；写明全局 Long→String 序列化下数字字段按字符串断言（int(...) 转换后比较）；写明 BusinessLogicException 经 GlobalExceptionHandler 外层 code=业务码（非 200+status=0）。
+- **bash 数组拼 SQL IN 必须先 IFS=, CSV 化**（exam invite-assessment-code 工单01 r3 代修实例，2027-01-02）/ 清理段拿 `${INVITEE_IDS[*]}` 直接拼进 `IN (...)`，展开是空格分隔（`1 2 3`）→ MySQL ERROR 1064 语法错误，清理对称断言整段假失败 / bash `${arr[*]}` 默认以空格连接数组元素，SQL 词法要求逗号 / 拼 IN 前统一 `CSV=$(IFS=,; echo "${ARR[*]}")`；空数组先判非空再拼接，不拼空 IN。
 
 
 ## 实施方与 Codex 沙箱
@@ -218,6 +220,7 @@
 - **fastadmin 项目容器 CLI 直 require `vendor/autoload.php` 必 Fatal**（pc-merchant-trace 工单07 派工前实测，2026-12-04）/ composer files 段的 `karsonzhang/fastadmin-addons/src/common.php` 依赖框架运行时（ROOT_PATH / `think\Route`），脱离 Web 上下文直接 Fatal——「php -r + PhpSpreadsheet 造/读 xlsx」类代跑命令全部不成立 / 模板断言走 python3 zipfile 读 `xl/sharedStrings.xml`（或容器 unzip），导入夹具用 CSV 走同一 `createReaderForFile` 入口；写代跑块前先在容器实测 require 一次再落笔。
 
 - **web-gate --base 传短号在 execFileSync 环境下解析失败，一律传完整 SHA**（merchant-contract 工单11 实例，2026-12-14）/ 编排方跑 `web-gate.mjs --base fb8a87c3` 报 unknown revision（同一 worktree 手动 `git diff --name-only fb8a87c3` 却成功，环境差异未深究） / `--base` 一律 `git rev-parse HEAD` 取全串；短号失败换全串重跑即过，不阻塞主流程
+- **docker exec 容器内 mysql 客户端严禁带宿主机映射端口**（exam invite-assessment-code 工单01 r2 打回实例，2027-01-02）/ 本地 MySQL 在 Docker（hsd_exam_mysql），宿主机映射 3360、容器内监听 3306——演练脚本凭据内联后把 `-h127.0.0.1 -P3360` 原样带进 `docker exec` 语境，容器内 mysql 连 3360 无监听，ERROR 2003 第 0 步退出整脚本 / 宿主机端口映射视角与容器网络视角混用 / `docker exec` 内的 mysql 一律走容器默认 socket（不加 `-h/-P`）；宿主机端口只在宿主侧连接（宿主 mysql 客户端/GUI）使用，脚本注释里写明两种语境。
 
 ## 并行与流水线
 

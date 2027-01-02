@@ -1,3 +1,7 @@
+## 1.18.45（2027-01-02）
+
+- duo-dispatch 1.6.5：lessons 记三条（exam invite-assessment-code 工单01 三轮验收实例）——「docker exec 容器内 mysql 客户端严禁带宿主机映射端口」（宿主映射 3360 ≠ 容器内 3306，容器语境走默认 socket）；「bash 数组拼 SQL IN 必须先 IFS=, CSV 化」（`${arr[*]}` 空格展开 → ERROR 1064）；「反馈/简报里的连接参数必须注明执行语境」（r1 反馈宿主机视角未注明，实施方带进容器语境致 r2 打回，Rejects 烧在验收方措辞上）。
+
 ## 1.18.44（2027-01-02）
 
 - duo-dispatch：lessons 记两条（hsd mbo-filing-givescore-gate 工单01 验收实例）——「静态闸门规则与『零改动』红线条款自相矛盾，实施方被迫改名过闸」（`=N` 计次把变量引用数进去，基线 6 次对规则 2 次；写规则前先 grep -c 数基线、只锁 key 语义点）；「web-gate.mjs 硬性要求 package.json，后端仓闸门用法错误退出」（后端仓走手工等价：规则 grep -c + diff --check + 调试残留扫描）。
